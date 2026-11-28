@@ -5,6 +5,21 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-11-28
+
+### Added
+- Welcome window: choose your shortcut (presets for your OS, or record your own; the island and tray update at once), choose which AI apps to connect (each with its status: Connected, Installed, Not installed), and choose who answers in the bar (Automatic, Claude Code or Codex).
+- macOS permissions read "N of 2 enabled", with a ✓ Enabled / Needed status and two buttons each: Allow and Open Settings (straight to that privacy pane).
+- `openhud agents --json`; `openhud connect <app>` also adds the skills for Claude Code and Codex.
+
+### Changed
+- License: Functional Source License 1.1, Apache-2.0 future license (fair source). Use it for anything, at home or at work; don't sell a competing product built from it; each release becomes Apache-2.0 after two years.
+- Links point at https://openhud.ai.
+
+### Fixed
+- Setup no longer removes a working program registered under an old name (it treated a separate ultron-hands as a leftover install).
+- Checking an AI app's status gives up after 10 s, so a hung agent CLI can't stall setup or the welcome window.
+
 ## [0.3.3] - 2026-11-28
 
 ### Changed

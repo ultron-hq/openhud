@@ -161,6 +161,16 @@ fn cli(bin: &Path, args: &[&str], check: bool) -> Result<String, String> {
     desktop::run(&cmd, 60.0, check).map_err(|e| e.0)
 }
 
+/// A read-only status check (`mcp get`): short, so a hung agent CLI can't stall
+/// `openhud agents` or the app's welcome window.
+fn cli_status(bin: &Path, args: &[&str]) -> String {
+    let p = bin.to_string_lossy().to_string();
+    let shim = cfg!(windows) && bin.extension().is_some_and(|e| e == "cmd" || e == "bat");
+    let mut cmd: Vec<&str> = if shim { vec!["cmd", "/C", &p] } else { vec![&p] };
+    cmd.extend_from_slice(args);
+    desktop::run(&cmd, 10.0, false).unwrap_or_default()
+}
+
 // ── agents ──
 
 #[derive(Clone, Copy, PartialEq)]
@@ -334,7 +344,7 @@ impl Agent {
         match &self.kind {
             Kind::ClaudeCode => {
                 let Some(bin) = which("claude") else { return Status::Missing };
-                let out = cli(&bin, &["mcp", "get", NAME], false).unwrap_or_default();
+                let out = cli_status(&bin, &["mcp", "get", NAME]);
                 match out.lines().find_map(|l| l.trim().strip_prefix("Command:")) {
                     Some(cmd) if is_ours(cmd.trim()) => Status::Ours,
                     Some(cmd) => Status::Other(cmd.trim().to_string()),

@@ -67,6 +67,7 @@ jobs:
           $env:PATH = "$PWD\fake;$env:PATH"; $env:ULTRON_DATA = "$PWD\d2"; $env:OPENHUD_ASK = "book the 7pm table on OpenTable"
           $p = Start-Process $app -PassThru; Start-Sleep 14; Shot "$PWD\shots\2-working.png"; Stop-Process $p -Force; Start-Sleep 2
           Remove-Item Env:OPENHUD_ASK, Env:OPENHUD_SHOW; $env:ULTRON_DATA = "$PWD\d3"
+          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -ne "$PWD\fake" }) -join ';'   # no fake agent here
           $p = Start-Process $app -PassThru; Start-Sleep 14; Shot "$PWD\shots\3-welcome.png"; Stop-Process $p -Force
 
       - uses: actions/upload-artifact@v4
