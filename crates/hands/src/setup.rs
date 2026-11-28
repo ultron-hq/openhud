@@ -17,6 +17,13 @@ const LEGACY: [&str; 2] = ["ultron-hands", "clickhand"];
 /// one only when it points at our installs (not someone's own build of the original
 /// Python Hands, which keeps that name).
 fn legacy_ours(name: &str, cmd: &str) -> bool {
+    // Never remove a working program that isn't this one: only entries whose program is
+    // gone, or that are another name for this same program (the installer's aliases).
+    let path = std::path::Path::new(cmd);
+    let resolved = if path.is_absolute() { Some(path.to_path_buf()) } else { which(cmd) };
+    if let Some(p) = resolved.filter(|p| p.exists()) {
+        return std::fs::canonicalize(&p).ok() == std::fs::canonicalize(exe()).ok();
+    }
     if name == "clickhand" {
         return true;
     }
@@ -1060,4 +1067,19 @@ mod tests {
         assert_eq!(std::fs::read_to_string(dir.join("config.toml.bak")).unwrap(), "original");
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn legacy_cleanup_keeps_a_working_program() {
+        // a real, different program under an old name is never treated as ours
+        let other = std::env::temp_dir().join(format!("openhud-other-{}", std::process::id()));
+        std::fs::write(&other, "#!/bin/sh\n").unwrap();
+        assert!(!legacy_ours("ultron-hands", other.to_str().unwrap()));
+        assert!(!legacy_ours("clickhand", other.to_str().unwrap()));
+        let _ = std::fs::remove_file(&other);
+        // a program that's gone is cleaned up
+        assert!(legacy_ours("clickhand", "/nonexistent/clickhand"));
+        // this same program under an old name (an alias) is ours
+        assert!(legacy_ours("ultron-hands", exe().to_str().unwrap()));
+    }
+
 }
