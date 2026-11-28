@@ -820,6 +820,23 @@ pub fn setup(yes: bool) -> i32 {
     0
 }
 
+/// `openhud agents --json`: what the app's welcome window shows.
+pub fn status_json() -> String {
+    let list: Vec<serde_json::Value> = agents()
+        .into_iter()
+        .map(|a| {
+            let s = match a.status() {
+                Status::Missing => "missing",
+                Status::Off => "off",
+                Status::Ours => "connected",
+                Status::Other(_) => "other",
+            };
+            serde_json::json!({ "id": a.id, "name": a.name, "status": s })
+        })
+        .collect();
+    serde_json::Value::Array(list).to_string()
+}
+
 pub fn status_list() {
     for a in agents() {
         let s = a.status();
@@ -864,6 +881,10 @@ pub fn connect(id: Option<&str>, on: bool, yes: bool) -> i32 {
     match agent.connect(approve) {
         Ok(how) => {
             good(&format!("{}: {how}", agent.name));
+            // Claude Code and Codex also get the openhud, Teach and Post skills.
+            if matches!(agent.kind, Kind::ClaudeCode | Kind::Codex) {
+                let _ = skills();
+            }
             0
         }
         Err(e) => {

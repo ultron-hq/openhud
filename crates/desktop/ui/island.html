@@ -73,6 +73,7 @@ async function tick() {
   label.textContent = text;
 }
 invoke("shortcut").then((k) => { if (k) { hint.textContent = k; island.title = `Click or press ${k} to ask OpenHUD`; } });
+listen("shortcut-changed", (e) => { hint.textContent = e.payload; island.title = `Click or press ${e.payload} to ask OpenHUD`; });
 island.addEventListener("click", () => invoke("toggle_bar"));
 tick(); setInterval(tick, 500);
 </script>

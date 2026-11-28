@@ -134,6 +134,49 @@ pub async fn connect_agents() -> Result<String, String> {
     .map_err(|e| e.to_string())?
 }
 
+/// Every AI app OpenHUD can connect, with its status: "connected", "off" (installed,
+/// not connected), "missing" or "other" (something else uses the openhud name).
+#[tauri::command]
+pub async fn agent_list() -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let bin = hands().ok_or("OpenHUD isn't bundled with this build.")?;
+        let out = crate::agent::hidden(bin)
+            .args(["agents", "--json"])
+            .output()
+            .map_err(|e| e.to_string())?;
+        serde_json::from_slice(&out.stdout).map_err(|e| format!("couldn't read the agent list: {e}"))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Connect one AI app (and, for Claude Code and Codex, add the skills).
+#[tauri::command]
+pub async fn connect_agent(id: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let bin = hands().ok_or("OpenHUD isn't bundled with this build.")?;
+        let out = crate::agent::hidden(bin)
+            .args(["connect", &id, "--yes"])
+            .env("NO_COLOR", "1")
+            .output()
+            .map_err(|e| e.to_string())?;
+        let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+        let line = text
+            .lines()
+            .map(str::trim)
+            .find(|l| l.starts_with('✓') || l.starts_with('✗'))
+            .unwrap_or("")
+            .to_string();
+        if out.status.success() {
+            Ok(line)
+        } else {
+            Err(if line.is_empty() { text.trim().to_string() } else { line })
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Open the macOS privacy pane Hands needs: "screen" or "accessibility".
 #[tauri::command]
 pub fn open_settings(pane: String) {

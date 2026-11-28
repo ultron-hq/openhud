@@ -48,7 +48,73 @@ pub struct App {
     clock: Mutex<Clock>,
     tracker: Mutex<SessionTracker>,
     pub shortcut: Mutex<String>,
+    /// the registered shortcut as typed ("alt+space"), to swap it out
+    shortcut_raw: Mutex<String>,
     request: Mutex<Option<Request>>,
+}
+
+/// The tray's "Ask OpenHUD (shortcut)" item, relabelled when the shortcut changes.
+struct TrayAsk(MenuItem<tauri::Wry>);
+
+fn setting(name: &str) -> std::path::PathBuf {
+    ultron_core::paths::data_dir().join(name)
+}
+
+fn saved(name: &str) -> Option<String> {
+    std::fs::read_to_string(setting(name))
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+fn save(name: &str, value: &str) {
+    let path = setting(name);
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(path, value);
+}
+
+/// Change the shortcut that opens the bar. The new one is registered before the old one
+/// is let go, so a shortcut another app holds leaves the current one working.
+#[tauri::command]
+fn set_shortcut(app: AppHandle, st: State<'_, App>, key: String) -> Result<String, String> {
+    let key = key.trim().to_lowercase();
+    let new: Shortcut = key.parse().map_err(|_| format!("OpenHUD can't use \"{key}\" as a shortcut."))?;
+    let gs = app.global_shortcut();
+    let old = st.shortcut_raw.lock().unwrap().clone();
+    if old != key {
+        gs.register(new)
+            .map_err(|_| "Another app already uses that shortcut. Try another one.".to_string())?;
+        if let Ok(o) = old.parse::<Shortcut>() {
+            let _ = gs.unregister(o);
+        }
+    }
+    let label = pretty(&key);
+    *st.shortcut_raw.lock().unwrap() = key.clone();
+    *st.shortcut.lock().unwrap() = label.clone();
+    save("desktop-shortcut", &key);
+    if let Some(t) = app.try_state::<TrayAsk>() {
+        let _ = t.0.set_text(format!("Ask OpenHUD ({label})"));
+    }
+    let _ = app.emit("shortcut-changed", label.clone());
+    Ok(label)
+}
+
+/// Which AI answers in the bar: "claude", "codex", or "" for whichever is installed.
+#[tauri::command]
+fn answerer() -> String {
+    saved("desktop-answerer").unwrap_or_default()
+}
+
+#[tauri::command]
+fn set_answerer(name: String) -> String {
+    let name = match name.as_str() {
+        "claude" | "codex" => name,
+        _ => String::new(),
+    };
+    save("desktop-answerer", &name);
+    agent::name().to_string()
 }
 
 #[tauri::command]
@@ -334,13 +400,24 @@ mod agent {
         std::env::split_paths(&path).find_map(|d| exts.iter().map(|e| d.join(format!("{bin}{e}"))).find(|p| p.is_file()))
     }
 
-    pub fn name() -> &'static str {
-        if which("claude").is_some() {
-            "Claude Code"
-        } else if which("codex").is_some() {
-            "Codex"
+    /// The agent the bar uses: the one chosen in the welcome window if it's installed,
+    /// otherwise Claude Code, then Codex.
+    fn pick() -> Option<(&'static str, PathBuf)> {
+        let pref = super::saved("desktop-answerer").unwrap_or_default();
+        let claude = || which("claude").map(|p| ("claude", p));
+        let codex = || which("codex").map(|p| ("codex", p));
+        if pref == "codex" {
+            codex().or_else(claude)
         } else {
-            ""
+            claude().or_else(codex)
+        }
+    }
+
+    pub fn name() -> &'static str {
+        match pick() {
+            Some(("claude", _)) => "Claude Code",
+            Some(_) => "Codex",
+            None => "",
         }
     }
 
@@ -382,11 +459,12 @@ mod agent {
         let mut answer_file = None;
         // The prompt goes in on stdin, never as an argument: npm installs Claude Code and
         // Codex as .cmd launchers on Windows, which refuse arguments with line breaks.
-        let mut cmd = if let Some(claude) = which("claude") {
+        let picked = pick();
+        let mut cmd = if let Some(("claude", claude)) = picked.clone() {
             let mut c = hidden(claude);
             c.args(["-p", "--allowedTools", "mcp__openhud"]);
             c
-        } else if let Some(codex) = which("codex") {
+        } else if let Some((_, codex)) = picked {
             let file = std::env::temp_dir().join(format!("openhud-answer-{}-{id}.txt", std::process::id()));
             let mut c = hidden(codex);
             c.args([
@@ -504,6 +582,7 @@ fn main() {
             clock: Mutex::new(Clock::default()),
             tracker: Mutex::new(tracker),
             shortcut: Mutex::new(String::new()),
+            shortcut_raw: Mutex::new(String::new()),
             request: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
@@ -512,6 +591,11 @@ fn main() {
             request,
             platform,
             agent_name,
+            set_shortcut,
+            answerer,
+            set_answerer,
+            onboard::agent_list,
+            onboard::connect_agent,
             fit_bar,
             cancel,
             hide_bar,
@@ -545,9 +629,12 @@ fn main() {
             });
 
             // Ctrl+Space (⌥ Space on a Mac), or OPENHUD_SHORTCUT; fall back if something else holds it.
-            let wanted = std::env::var("OPENHUD_SHORTCUT").unwrap_or_else(|_| default_shortcut().into());
+            let wanted = std::env::var("OPENHUD_SHORTCUT")
+                .ok()
+                .or_else(|| saved("desktop-shortcut"))
+                .unwrap_or_else(|| default_shortcut().into());
             let mut bound = None;
-            for key in [wanted.as_str(), "ctrl+alt+space"] {
+            for key in [wanted.as_str(), default_shortcut(), "ctrl+alt+space"] {
                 if let Ok(s) = key.parse::<Shortcut>() {
                     if app.global_shortcut().register(s).is_ok() {
                         bound = Some(key.to_string());
@@ -557,11 +644,13 @@ fn main() {
             }
             let hint = bound.clone().map(|k| pretty(&k)).unwrap_or_else(|| "click".into());
             *app.state::<App>().shortcut.lock().unwrap() = hint.clone();
+            *app.state::<App>().shortcut_raw.lock().unwrap() = bound.clone().unwrap_or_default();
 
             let ask_item = MenuItem::with_id(app, "bar", format!("Ask OpenHUD ({hint})"), true, None::<&str>)?;
             let welcome = MenuItem::with_id(app, "welcome", "Set up OpenHUD…", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit OpenHUD", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&ask_item, &welcome, &quit])?;
+            app.manage(TrayAsk(ask_item.clone()));
             let mut tray = TrayIconBuilder::new()
                 .menu(&menu)
                 .tooltip("OpenHUD")

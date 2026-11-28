@@ -707,7 +707,11 @@ fn main() {
         Some("setup") => setup::setup(yes),
         Some("doctor") => i32::from(setup::doctor() > 0),
         Some("agents") => {
-            setup::status_list();
+            if args.iter().any(|a| a == "--json") {
+                println!("{}", setup::status_json());
+            } else {
+                setup::status_list();
+            }
             0
         }
         Some("connect") => setup::connect(rest(1), true, yes),
