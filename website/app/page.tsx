@@ -11,7 +11,8 @@ import { SkillVideo } from "@/components/SkillVideo";
 import { HeroClip } from "@/components/HeroClip";
 import { Footer } from "@/components/Footer";
 import { DiscordIcon } from "@/components/DiscordIcon";
-import { REPO, getStars, DISCORD } from "@/lib/site";
+import { REPO, getStars, getRelease, DISCORD } from "@/lib/site";
+import { DownloadButton, DownloadSection } from "@/components/Download";
 import { BENCH } from "@/lib/bench";
 
 
@@ -72,7 +73,7 @@ const MODELS = [
 export const revalidate = 3600;
 
 export default async function Home() {
-  const stars = await getStars();
+  const [stars, release] = await Promise.all([getStars(), getRelease()]);
   return (
     <>
       <Header repo={REPO} stars={stars} />
@@ -87,11 +88,12 @@ export default async function Home() {
               <p className="lede">
                 OpenHUD is a fair-source desktop agent, free to use at home and at work. Press <Shortcut /> and ask, or give Claude Code, Codex and any MCP agent the mouse and keyboard
               </p>
-              <InstallBox />
-              <div className="actions">
-                <a className="btn btn-quiet" href="#demo">See it work</a>
-                <a className="btn btn-quiet" href={REPO}>View on GitHub</a>
-                <a className="btn btn-quiet" href={DISCORD}><DiscordIcon size={16} />Discord</a>
+              <div className="hero-cta">
+                <DownloadButton release={release} />
+                <div className="actions">
+                  <a className="btn btn-quiet" href="#demo">See it work</a>
+                  <a className="btn btn-quiet" href={REPO}>GitHub</a>
+                </div>
               </div>
               <ul className="facts">
                 <li><Scale size={16} strokeWidth={1.5} aria-hidden="true" />Fair source: free to use, Apache-2.0 after two years</li>
@@ -223,6 +225,14 @@ export default async function Home() {
             </ul>
             <pre className="stop-cmd"><code><span className="c"># the real kill switch</span>{"\n"}openhud stop{"\n"}<span className="c"># and what it did</span>{"\n"}openhud log</code></pre>
           </div>
+        </section>
+
+        <section className="download" id="download">
+          <div className="section-head">
+            <h2>Download OpenHUD</h2>
+            <p>The app: the island, the prompt bar, and the hands every AI agent on your computer can use. Free, for macOS, Windows and Linux</p>
+          </div>
+          <DownloadSection release={release} repo={REPO} />
         </section>
 
         <section className="build">

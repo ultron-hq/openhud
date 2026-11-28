@@ -70,6 +70,7 @@ export function Header({ repo, stars }: { repo: string; stars: number | null }) 
           <a href="/docs" aria-current={path.startsWith("/docs") ? "page" : undefined} onClick={() => setOpen(false)}>Docs</a>
         </nav>
         <div className="nav-end">
+          <a className="btn btn-primary btn-sm nav-download" href={path === "/" ? "#download" : "/#download"}>Download</a>
           <a className="btn btn-quiet btn-sm nav-discord" href={DISCORD} aria-label="Join the OpenHUD Discord">
             <DiscordIcon size={16} />
             <span className="nav-discord-label">Discord</span>
