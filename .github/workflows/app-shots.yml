@@ -26,6 +26,15 @@ jobs:
           cp "target/debug/openhud$ext" "crates/desktop/binaries/openhud-mcp-$t$ext"
           cargo build -p openhud-app
 
+      - name: How long the agent list takes (what the welcome window waits for)
+        shell: bash
+        run: |
+          ext=""; [ "$RUNNER_OS" = Windows ] && ext=".exe"
+          for i in 1 2; do
+            start=$(date +%s.%N); "target/debug/openhud$ext" agents --json; end=$(date +%s.%N)
+            echo; echo "run $i took $(echo "$end - $start" | bc 2>/dev/null || python -c "print($end-$start)") s"
+          done
+
       - name: Screenshots (macOS)
         if: runner.os == 'macOS'
         run: |
