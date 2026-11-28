@@ -1,6 +1,6 @@
 # OpenHUD installer for Windows.
 #
-#   irm https://openhud.vercel.app/install.ps1 | iex
+#   irm https://openhud.ai/install.ps1 | iex
 #
 # Downloads the prebuilt binary from GitHub Releases, checks its SHA-256, puts it in
 # %LOCALAPPDATA%\openhud\bin, adds that to your PATH and starts the guided setup, which

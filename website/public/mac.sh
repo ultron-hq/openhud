@@ -1,7 +1,7 @@
 #!/bin/sh
 # OpenHUD for Mac: installs the app into Applications and opens it.
 #
-#   curl -fsSL https://openhud.vercel.app/mac.sh | sh
+#   curl -fsSL https://openhud.ai/mac.sh | sh
 #
 # Downloads the latest OpenHUD .dmg from GitHub Releases for this Mac (Apple silicon or
 # Intel), copies OpenHUD.app into /Applications and opens it; the app's welcome screen
@@ -14,7 +14,7 @@ REPO="ultron-hq/openhud"
 say() { printf '%s\n' "$*"; }
 die() { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
-[ "$(uname -s)" = Darwin ] || die "this installer is for macOS. On Linux: curl -fsSL https://openhud.vercel.app/install.sh | sh"
+[ "$(uname -s)" = Darwin ] || die "this installer is for macOS. On Linux: curl -fsSL https://openhud.ai/install.sh | sh"
 
 arch=$(uname -m)
 # An Apple silicon Mac running this shell under Rosetta still gets the native app.

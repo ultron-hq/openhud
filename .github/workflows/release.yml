@@ -1,6 +1,6 @@
 name: release
 # Push a tag like v0.1.0 to build openhud for every platform and publish a release.
-# The installers (openhud.vercel.app/install.sh and install.ps1) download from here.
+# The installers (openhud.ai/install.sh and install.ps1) download from here.
 on:
   push:
     tags: ["v*"]
@@ -42,10 +42,10 @@ jobs:
           dir=target/${{ matrix.target }}/release
           mkdir -p dist
           if [[ "${{ runner.os }}" == "Windows" ]]; then
-            7z a "dist/$name.zip" "./$dir/openhud.exe" README.md LICENSE-MIT LICENSE-APACHE >/dev/null
+            7z a "dist/$name.zip" "./$dir/openhud.exe" README.md LICENSE.md >/dev/null
             file="dist/$name.zip"
           else
-            tar -czf "dist/$name.tar.gz" -C "$dir" openhud -C "$GITHUB_WORKSPACE" README.md LICENSE-MIT LICENSE-APACHE
+            tar -czf "dist/$name.tar.gz" -C "$dir" openhud -C "$GITHUB_WORKSPACE" README.md LICENSE.md
             file="dist/$name.tar.gz"
           fi
           if command -v sha256sum >/dev/null; then sha256sum "$file" | cut -d' ' -f1 > "$file.sha256"
@@ -134,8 +134,8 @@ jobs:
           ls -la dist
           notes="Install with one line:
 
-          macOS / Linux: \`curl -fsSL https://openhud.vercel.app/install.sh | sh\`
-          Windows (PowerShell): \`irm https://openhud.vercel.app/install.ps1 | iex\`
+          macOS / Linux: \`curl -fsSL https://openhud.ai/install.sh | sh\`
+          Windows (PowerShell): \`irm https://openhud.ai/install.ps1 | iex\`
 
           Then follow the setup it starts. It connects Claude Code, Codex, Cursor, VS Code, Windsurf, Claude Desktop and Gemini CLI.
 

@@ -13,7 +13,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - name: Install with the one-liner
-        run: curl -fsSL https://openhud.vercel.app/mac.sh | sh
+        run: curl -fsSL https://openhud.ai/mac.sh | sh
       - name: Welcome window
         run: |
           mkdir -p shots

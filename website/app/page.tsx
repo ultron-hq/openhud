@@ -83,7 +83,7 @@ export default async function Home() {
             <div className="hero-copy">
               <h1>Let any AI agent use your PC like a human</h1>
               <p className="lede">
-                OpenHUD is an open-source desktop agent. Press <Keys keys={["Ctrl", "Space"]} /> (<Keys keys={["⌥", "Space"]} /> on a Mac) and ask, or give Claude Code, Codex and any MCP agent the mouse and keyboard
+                OpenHUD is a desktop agent, free for personal use. Press <Keys keys={["Ctrl", "Space"]} /> (<Keys keys={["⌥", "Space"]} /> on a Mac) and ask, or give Claude Code, Codex and any MCP agent the mouse and keyboard
               </p>
               <InstallBox />
               <div className="actions">
@@ -92,7 +92,7 @@ export default async function Home() {
                 <a className="btn btn-quiet" href={DISCORD}><DiscordIcon size={16} />Discord</a>
               </div>
               <ul className="facts">
-                <li><Scale size={16} strokeWidth={1.5} aria-hidden="true" />Open source, MIT or Apache-2.0</li>
+                <li><Scale size={16} strokeWidth={1.5} aria-hidden="true" />Free for personal and noncommercial use</li>
                 <li><Monitor size={16} strokeWidth={1.5} aria-hidden="true" />Windows, macOS and Linux</li>
                 <li><Plug size={16} strokeWidth={1.5} aria-hidden="true" />Works with Claude Code, Codex and MCP</li>
               </ul>
@@ -117,7 +117,7 @@ export default async function Home() {
             <p>
               Coding agents read and write files, but they can’t click. OpenHUD is an <a href="https://modelcontextprotocol.io">MCP</a> server that lets them see the screen, move the mouse, click, scroll and type, so anything that needs a person at the computer can be handed off
             </p>
-            <pre><code><span className="c"># 1. install, then answer the setup</span>{"\n"}curl -fsSL https://openhud.vercel.app/install.sh | sh{"\n"}<span className="c"># 2. ask your agent</span>{"\n"}"Use openhud to book the 7pm table on OpenTable"{"\n"}<span className="c"># stop it any time</span>{"\n"}openhud stop</code></pre>
+            <pre><code><span className="c"># 1. install, then answer the setup</span>{"\n"}curl -fsSL https://openhud.ai/install.sh | sh{"\n"}<span className="c"># 2. ask your agent</span>{"\n"}"Use openhud to book the 7pm table on OpenTable"{"\n"}<span className="c"># stop it any time</span>{"\n"}openhud stop</code></pre>
             <p className="note">One Rust binary for Windows, macOS and Linux. Setup finds Claude Code, Codex, Cursor, VS Code, Windsurf, Claude Desktop and Gemini CLI and connects each one</p>
           </div>
           <LoopDiagram />
@@ -204,7 +204,7 @@ export default async function Home() {
         <section className="build">
           <div className="build-inner">
             <h2>Build it with us</h2>
-            <p>MIT or Apache-2.0, written in Rust with a Tauri interface. Every piece of the rewrite is checked against the original app before it ships, and the open pieces are listed as issues</p>
+            <p>Source-available under the PolyForm Noncommercial license, written in Rust with a Tauri interface. Every piece of the rewrite is checked against the original app before it ships, and the open pieces are listed as issues</p>
             <pre><code>git clone {REPO}{"\n"}cd openhud && cargo build --release{"\n"}./target/release/openhud doctor</code></pre>
             <div className="actions">
               <a className="btn btn-primary" href={`${REPO}/issues`}>Pick an issue</a>

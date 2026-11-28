@@ -717,7 +717,7 @@ pub fn doctor() -> usize {
 
 // ── commands ──
 
-const TRY: &str = "Use openhud to open openhud.vercel.app and press the big red button";
+const TRY: &str = "Use openhud to open openhud.ai and press the big red button";
 
 fn label(status: &Status) -> String {
     match status {

@@ -4,7 +4,7 @@ name: e2e
 # into it and types, and checks the window got exactly that text. Screenshots are
 # uploaded as artifacts.
 #   source: build this commit (checks unreleased changes)
-#   live:   the one-line installer from openhud.vercel.app (checks what users get)
+#   live:   the one-line installer from openhud.ai (checks what users get)
 on:
   workflow_dispatch:
     inputs:
@@ -54,14 +54,14 @@ jobs:
       - name: Install with the one-liner (macOS, Linux)
         if: env.SOURCE == 'live' && runner.os != 'Windows'
         run: |
-          curl -fsSL https://openhud.vercel.app/install.sh | sh
+          curl -fsSL https://openhud.ai/install.sh | sh
           echo "UH=$HOME/.local/bin/openhud" >> "$GITHUB_ENV"
 
       - name: Install with the one-liner (Windows)
         if: env.SOURCE == 'live' && runner.os == 'Windows'
         shell: pwsh
         run: |
-          irm https://openhud.vercel.app/install.ps1 | iex
+          irm https://openhud.ai/install.ps1 | iex
           "UH=$env:LOCALAPPDATA\openhud\bin\openhud.exe" | Out-File -Append $env:GITHUB_ENV
 
       - name: Setup (non-interactive)

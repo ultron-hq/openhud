@@ -12,18 +12,18 @@ so it can do anything that needs a person at the computer, or teach you how whil
   <a href="https://github.com/ultron-hq/openhud/actions/workflows/ci.yml"><img src="https://github.com/ultron-hq/openhud/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-supported-2563EB" alt="Windows, macOS and Linux">
   <a href="https://github.com/ultron-hq/openhud/releases/latest"><img src="https://img.shields.io/github/v/release/ultron-hq/openhud?label=release&color=ff7a2f" alt="Latest release"></a>
-  <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-555" alt="MIT OR Apache-2.0"></a>
+  <a href="#license"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-555" alt="PolyForm Noncommercial 1.0.0"></a>
 </p>
 
-<p align="center"><a href="https://openhud.vercel.app">Website</a> · <a href="https://openhud.vercel.app/docs">Docs</a> · <a href="https://discord.gg/32uFQ8PUQB">Discord</a> · <a href="#install">Install</a> · <a href="ROADMAP.md">Roadmap</a> · <a href="CONTRIBUTING.md">Contributing</a></p>
+<p align="center"><a href="https://openhud.ai">Website</a> · <a href="https://openhud.ai/docs">Docs</a> · <a href="https://discord.gg/32uFQ8PUQB">Discord</a> · <a href="#install">Install</a> · <a href="ROADMAP.md">Roadmap</a> · <a href="CONTRIBUTING.md">Contributing</a></p>
 
 ## Install
 
 | | |
 | --- | --- |
-| **macOS** (the app, with everything inside) | `curl -fsSL https://openhud.vercel.app/mac.sh \| sh` |
-| **Windows** | `irm https://openhud.vercel.app/install.ps1 \| iex` |
-| **Linux** | `curl -fsSL https://openhud.vercel.app/install.sh \| sh` |
+| **macOS** (the app, with everything inside) | `curl -fsSL https://openhud.ai/mac.sh \| sh` |
+| **Windows** | `irm https://openhud.ai/install.ps1 \| iex` |
+| **Linux** | `curl -fsSL https://openhud.ai/install.sh \| sh` |
 
 Or download the `.dmg`, Windows setup or Linux `.AppImage`/`.deb` from the
 [latest release](https://github.com/ultron-hq/openhud/releases/latest). Setup connects your AI apps;
@@ -92,7 +92,7 @@ agent's own screenshots.
 
 **Safety:** the kill switch, a read-only mode (`OPENHUD_READONLY=1`, Teach still works), a rate
 limit, no shell tool, and a local log of every action in which typed text is stored only as its
-length. All 18 tools are in the [docs](https://openhud.vercel.app/docs#tools).
+length. All 18 tools are in the [docs](https://openhud.ai/docs#tools).
 
 **Tested** on every change on real Windows, macOS (Apple silicon and Intel) and Ubuntu desktops,
 and before releases on Ubuntu, Debian, Fedora, Arch, openSUSE and Alpine.
@@ -167,6 +167,9 @@ labelled `good first issue`, and say in the issue that you are taking it.
 
 ## License
 
-Licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT) at
-your option. Unless you state otherwise, any contribution you submit for inclusion is dual
-licensed as above, without any additional terms or conditions.
+OpenHUD is **source-available** under the [PolyForm Noncommercial License 1.0.0](LICENSE.md):
+free for personal use, study, research, hobby projects, and noncommercial organizations such
+as schools and charities. **Commercial use needs a separate license**; open an issue to ask.
+
+Releases up to and including v0.3.3 were published under MIT OR Apache-2.0 and stay available
+under those terms.

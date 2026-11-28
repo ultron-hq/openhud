@@ -35,7 +35,7 @@ if [ -x /uh ]; then
   bin=/uh
 else
   echo "== install"
-  curl -fsSL https://openhud.vercel.app/install.sh | sh
+  curl -fsSL https://openhud.ai/install.sh | sh
   bin="$HOME/.local/bin/openhud"
 fi
 echo "== e2e"

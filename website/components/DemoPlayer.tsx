@@ -29,7 +29,7 @@ const SCENARIOS: Scn[] = [
 type Line = { kind: "user" | "tool" | "result" | "say"; text: string; ms?: number };
 type Rect = { x: number; y: number; w: number; h: number };
 
-const POST = "OpenHUD v0.3 is out: any AI agent can now see your screen, click and type, and stop the moment you say so. Open source.";
+const POST = "OpenHUD v0.3 is out: any AI agent can now see your screen, click and type, and stop the moment you say so. Free for personal use.";
 
 const pad4 = (n: number) => String(Math.max(0, Math.round(n))).padStart(4, "0");
 

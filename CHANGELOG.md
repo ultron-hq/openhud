@@ -99,7 +99,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [0.1.0] - 2026-11-27
 
 ### Added
-- One-line install for OpenHUD: `curl -fsSL https://openhud.vercel.app/install.sh | sh` (macOS, Linux) and `irm https://openhud.vercel.app/install.ps1 | iex` (Windows). It verifies the SHA-256 of the download and adds the binary to your PATH.
+- One-line install for OpenHUD: `curl -fsSL https://openhud.ai/install.sh | sh` (macOS, Linux) and `irm https://openhud.ai/install.ps1 | iex` (Windows). It verifies the SHA-256 of the download and adds the binary to your PATH.
 - Prebuilt `openhud` binaries for Linux (x86_64, arm64), macOS (Apple silicon, Intel) and Windows, published by a release workflow on every `v*` tag.
 - Guided setup: run `openhud` in a terminal to check the screen, input and permissions (it opens the macOS privacy settings when needed) and connect Claude Code, Codex, Cursor, VS Code, Windsurf, Claude Desktop and Gemini CLI. Existing configs are merged, backed up once, and never overwritten without asking.
 - `openhud stop` / `resume` (kill switch), `log`, `doctor`, `agents`, `connect <agent>`, `disconnect <agent>`.

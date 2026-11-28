@@ -1,7 +1,7 @@
 #!/bin/sh
 # OpenHUD installer for macOS and Linux.
 #
-#   curl -fsSL https://openhud.vercel.app/install.sh | sh
+#   curl -fsSL https://openhud.ai/install.sh | sh
 #
 # Downloads the prebuilt binary for this computer from GitHub Releases, checks its
 # SHA-256, puts it in ~/.local/bin and starts the guided setup, which connects your
@@ -38,7 +38,7 @@ arch=$(uname -m)
 case "$os" in
   Linux) os=unknown-linux-musl ;;
   Darwin) os=apple-darwin ;;
-  MINGW* | MSYS* | CYGWIN*) die "on Windows, run this in PowerShell instead: irm https://openhud.vercel.app/install.ps1 | iex" ;;
+  MINGW* | MSYS* | CYGWIN*) die "on Windows, run this in PowerShell instead: irm https://openhud.ai/install.ps1 | iex" ;;
   *) die "this OS ($os) isn't supported yet" ;;
 esac
 case "$arch" in
