@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Download as DownloadIcon, Monitor, Apple, Terminal } from "lucide-react";
 import { DL, FILES, type Release } from "@/lib/site";
 import { InstallBox } from "./InstallBox";
+import { track } from "@vercel/analytics";
 
 type Os = "mac-arm" | "mac-intel" | "win" | "linux" | "mobile";
 
@@ -45,7 +46,7 @@ export function DownloadButton({ release }: { release: Release | null }) {
   const p = PICK[os];
   return (
     <div className="dl-hero">
-      <a className="btn btn-primary btn-lg" href={DL(p.file)}>
+      <a className="btn btn-primary btn-lg" href={DL(p.file)} onClick={() => track("download", { file: p.file, from: "hero" })}>
         {os.startsWith("mac") ? <Apple size={18} strokeWidth={1.8} /> : <DownloadIcon size={18} strokeWidth={1.8} />}
         {p.label}
       </a>
@@ -69,7 +70,7 @@ export function DownloadSection({ release, repo }: { release: Release | null; re
       <p className="dl-req">{req}</p>
       <div className="dl-files">
         {files.map((f) => (
-          <a key={f.file} className={`btn ${f.primary ? "btn-primary" : "btn-quiet"}`} href={DL(f.file)}>
+          <a key={f.file} className={`btn ${f.primary ? "btn-primary" : "btn-quiet"}`} href={DL(f.file)} onClick={() => track("download", { file: f.file, from: "section" })}>
             <DownloadIcon size={15} strokeWidth={1.8} />{f.label}<span className="dl-size">{size(f.file)}</span>
           </a>
         ))}

@@ -7,6 +7,7 @@ const text = Funnel_Sans({ subsets: ["latin"], variable: "--font-text" });
 const mono = Martian_Mono({ subsets: ["latin"], variable: "--font-mono", axes: ["wdth"] });
 import "./globals.css";
 import { HudFx } from "@/components/HudFx";
+import { Analytics } from "@vercel/analytics/next";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://openhud.ai"),
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {children}
         <HudFx />
+        <Analytics />
       </body>
     </html>
   );
