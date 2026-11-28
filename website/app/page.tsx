@@ -83,7 +83,7 @@ export default async function Home() {
             <div className="hero-copy">
               <h1>Let any AI agent use your PC like a human</h1>
               <p className="lede">
-                OpenHUD is a desktop agent, free for personal use. Press <Keys keys={["Ctrl", "Space"]} /> (<Keys keys={["⌥", "Space"]} /> on a Mac) and ask, or give Claude Code, Codex and any MCP agent the mouse and keyboard
+                OpenHUD is a fair-source desktop agent, free to use at home and at work. Press <Keys keys={["Ctrl", "Space"]} /> (<Keys keys={["⌥", "Space"]} /> on a Mac) and ask, or give Claude Code, Codex and any MCP agent the mouse and keyboard
               </p>
               <InstallBox />
               <div className="actions">
@@ -92,7 +92,7 @@ export default async function Home() {
                 <a className="btn btn-quiet" href={DISCORD}><DiscordIcon size={16} />Discord</a>
               </div>
               <ul className="facts">
-                <li><Scale size={16} strokeWidth={1.5} aria-hidden="true" />Free for personal and noncommercial use</li>
+                <li><Scale size={16} strokeWidth={1.5} aria-hidden="true" />Fair source: free to use, Apache-2.0 after two years</li>
                 <li><Monitor size={16} strokeWidth={1.5} aria-hidden="true" />Windows, macOS and Linux</li>
                 <li><Plug size={16} strokeWidth={1.5} aria-hidden="true" />Works with Claude Code, Codex and MCP</li>
               </ul>
@@ -204,7 +204,7 @@ export default async function Home() {
         <section className="build">
           <div className="build-inner">
             <h2>Build it with us</h2>
-            <p>Source-available under the PolyForm Noncommercial license, written in Rust with a Tauri interface. Every piece of the rewrite is checked against the original app before it ships, and the open pieces are listed as issues</p>
+            <p>Fair source (FSL-1.1-ALv2): use it for anything except selling a competing product, and every release turns Apache-2.0 after two years. Written in Rust with a Tauri interface. Every piece of the rewrite is checked against the original app before it ships, and the open pieces are listed as issues</p>
             <pre><code>git clone {REPO}{"\n"}cd openhud && cargo build --release{"\n"}./target/release/openhud doctor</code></pre>
             <div className="actions">
               <a className="btn btn-primary" href={`${REPO}/issues`}>Pick an issue</a>

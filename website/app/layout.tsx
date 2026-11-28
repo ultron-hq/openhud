@@ -12,11 +12,11 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://openhud.ai"),
   title: "OpenHUD: let any AI agent use your PC like a human",
   description:
-    "OpenHUD is a desktop agent for Windows, macOS and Linux, free for personal use. Press Ctrl+Space and ask, or give Claude Code, Codex and any MCP agent the mouse and keyboard.",
+    "OpenHUD is a desktop agent for Windows, macOS and Linux, free to use at home and at work. Press Ctrl+Space and ask, or give Claude Code, Codex and any MCP agent the mouse and keyboard.",
   icons: { icon: "/logo.svg" },
   openGraph: {
     title: "OpenHUD",
-    description: "A desktop agent, free for personal use. Press Ctrl+Space and ask, or give your AI agent the mouse.",
+    description: "A fair-source desktop agent, free to use at home and at work. Press Ctrl+Space and ask, or give your AI agent the mouse.",
     images: ["/logo.png"],
   },
 };

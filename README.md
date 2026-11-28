@@ -12,7 +12,7 @@ so it can do anything that needs a person at the computer, or teach you how whil
   <a href="https://github.com/ultron-hq/openhud/actions/workflows/ci.yml"><img src="https://github.com/ultron-hq/openhud/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-supported-2563EB" alt="Windows, macOS and Linux">
   <a href="https://github.com/ultron-hq/openhud/releases/latest"><img src="https://img.shields.io/github/v/release/ultron-hq/openhud?label=release&color=ff7a2f" alt="Latest release"></a>
-  <a href="#license"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-555" alt="PolyForm Noncommercial 1.0.0"></a>
+  <a href="#license"><img src="https://img.shields.io/badge/license-FSL--1.1--ALv2-555" alt="Functional Source License"></a>
 </p>
 
 <p align="center"><a href="https://openhud.ai">Website</a> · <a href="https://openhud.ai/docs">Docs</a> · <a href="https://discord.gg/32uFQ8PUQB">Discord</a> · <a href="#install">Install</a> · <a href="ROADMAP.md">Roadmap</a> · <a href="CONTRIBUTING.md">Contributing</a></p>
@@ -167,9 +167,12 @@ labelled `good first issue`, and say in the issue that you are taking it.
 
 ## License
 
-OpenHUD is **source-available** under the [PolyForm Noncommercial License 1.0.0](LICENSE.md):
-free for personal use, study, research, hobby projects, and noncommercial organizations such
-as schools and charities. **Commercial use needs a separate license**; open an issue to ask.
+OpenHUD is **fair source** under the [Functional Source License, Version 1.1, ALv2 Future
+License](LICENSE.md) (FSL-1.1-ALv2). In plain words:
 
-Releases up to and including v0.3.3 were published under MIT OR Apache-2.0 and stay available
-under those terms.
+- **Use it for anything**, at home or at work, change it, and share it.
+- **Don't sell a competing product** built from it.
+- **Every release becomes Apache-2.0** two years after it ships.
+
+Releases up to and including v0.3.3 were published under MIT OR Apache-2.0 and stay so.
+For other terms (for example, building it into a commercial product), open an issue.

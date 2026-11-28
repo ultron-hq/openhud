@@ -35,7 +35,7 @@ jobs:
       - name: Linux desktop (Xvfb)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xterm xdotool openbox >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xterm xdotool openbox tk >/dev/null
           Xvfb :99 -screen 0 1600x900x24 -nolisten tcp >/dev/null 2>&1 &
           echo "DISPLAY=:99" >> "$GITHUB_ENV"
           # a window manager, like any real desktop: it tracks the active window
@@ -71,6 +71,13 @@ jobs:
       - name: Drive it
         shell: bash
         run: python tests/e2e/drive.py "$UH" e2e-out
+
+      - name: Precision benchmark (clicks and typing)
+        continue-on-error: true
+        shell: bash
+        run: |
+          python tests/e2e/bench.py "$UH" e2e-out/bench 150
+          cat e2e-out/bench/bench.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Drive it through the broker (how the Mac app runs Hands)
         if: runner.os != 'Windows'

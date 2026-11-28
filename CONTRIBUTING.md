@@ -47,6 +47,6 @@ Short imperative subject (`Port sessions store`), a body explaining why when it 
 
 ## License
 
-By contributing you agree that your work is licensed under the PolyForm Noncommercial
-License 1.0.0 like the rest of OpenHUD, and that the maintainer may also offer it under a
-separate commercial license.
+By contributing you agree that your work is licensed under the Functional Source License
+1.1 (ALv2 Future License) like the rest of OpenHUD, and that the maintainer may also offer it
+under other terms, including commercial ones.

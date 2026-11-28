@@ -4,7 +4,7 @@ export function Footer() {
   return (
     <footer className="foot">
       <div className="foot-row">
-        <span className="brand brand-sm"><img src="/logo.svg" alt="" width={18} height={18} />OpenHUD, free for personal use</span>
+        <span className="brand brand-sm"><img src="/logo.svg" alt="" width={18} height={18} />OpenHUD, fair source</span>
         <nav aria-label="Footer">
           <a href="/docs">Docs</a>
           <a href={REPO}>GitHub</a>
