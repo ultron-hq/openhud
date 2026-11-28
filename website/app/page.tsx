@@ -6,7 +6,8 @@ import { DemoPlayer } from "@/components/DemoPlayer";
 import { LoopDiagram } from "@/components/LoopDiagram";
 import { LiveTimer } from "@/components/LiveTimer";
 import { KillSwitch } from "@/components/KillSwitch";
-import { InstallBox } from "@/components/InstallBox";
+import { InstallBox, Shortcut } from "@/components/InstallBox";
+import { SkillVideo } from "@/components/SkillVideo";
 import { HeroClip } from "@/components/HeroClip";
 import { Footer } from "@/components/Footer";
 import { DiscordIcon } from "@/components/DiscordIcon";
@@ -25,7 +26,7 @@ function Keys({ keys }: { keys: string[] }) {
 }
 
 const APP = [
-  { icon: Keyboard, title: "Prompt bar", body: <>Opens in the middle of the screen on <Keys keys={["Ctrl", "Space"]} /> (<Keys keys={["⌥", "Space"]} /> on a Mac), or click the clock</> },
+  { icon: Keyboard, title: "Prompt bar", body: <>Opens in the middle of the screen on <Shortcut />, or click the clock</> },
   { icon: Timer, title: "Timers and focus time", body: "Start a timer or stopwatch by asking. The clock counts it down and every session is logged" },
   { icon: Cpu, title: "Your AI does the rest", body: "Anything else goes to Claude Code or Codex, which can use the computer through OpenHUD" },
   { icon: BookMarked, title: "Memory", body: "Tell it a fact or a phrase once. It keeps the plans that worked and takes corrections like “no, I meant…”", soon: true },
@@ -38,19 +39,19 @@ const SKILLS = [
     name: "teach", tag: "/openhud-teach", title: "Show me how",
     body: "It points at each button on your screen with a glowing box and a caption, waits for you to click, then shows the next step. It never clicks for you",
     cmd: "/openhud-teach how do I add RSI on TradingView?",
-    video: "/media/teach.mp4", poster: "/media/teach.jpg", alt: "Codex teaching how to add the RSI indicator on TradingView with on-screen highlights",
+    video: "/media/teach.mp4", href: undefined, poster: "/media/teach.jpg", alt: "Codex teaching how to add the RSI indicator on TradingView with on-screen highlights",
   },
   {
     name: "post", tag: "/openhud-post", title: "Post it for me",
     body: "It writes the post, attaches your video, publishes from your own logged-in browser on X or LinkedIn, then checks it went up. No API keys",
     cmd: "/openhud-post announce v2 on X with ~/demo.mp4",
-    video: "/media/post.mp4", poster: "/media/post.jpg", alt: "Codex writing and publishing a post on X by itself",
+    video: "/media/post.mp4", href: undefined, poster: "/media/post.jpg", alt: "Codex writing and publishing a post on X by itself",
   },
   {
     name: "hands", tag: "/openhud", title: "Do it for me",
     body: "Anything that needs a person at the computer: forms, settings, apps without an API. It looks, acts, and checks every step",
     cmd: "/openhud rename these 40 files in Finder",
-    video: "/media/first-user.mp4", poster: "/media/first-user.jpg", alt: "A first user cloning OpenHUD and Codex pressing a button on the website by itself",
+    video: undefined, href: "#demo", poster: "/media/demo-openhud.jpg", alt: "OpenHUD filling in an expense form from a PDF, in the live demo above",
   },
 ];
 
@@ -84,7 +85,7 @@ export default async function Home() {
             <div className="hero-copy">
               <h1>Let any AI agent use your PC like a human</h1>
               <p className="lede">
-                OpenHUD is a fair-source desktop agent, free to use at home and at work. Press <Keys keys={["Ctrl", "Space"]} /> (<Keys keys={["⌥", "Space"]} /> on a Mac) and ask, or give Claude Code, Codex and any MCP agent the mouse and keyboard
+                OpenHUD is a fair-source desktop agent, free to use at home and at work. Press <Shortcut /> and ask, or give Claude Code, Codex and any MCP agent the mouse and keyboard
               </p>
               <InstallBox />
               <div className="actions">
@@ -159,7 +160,7 @@ export default async function Home() {
           <div className="skill-grid">
             {SKILLS.map((k) => (
               <article key={k.name} className="skill">
-                <video className="skill-video" src={k.video} poster={k.poster} controls muted playsInline preload="none" aria-label={k.alt} />
+                <SkillVideo src={k.video} poster={k.poster} alt={k.alt} href={k.href} />
                 <div className="skill-body">
                   <p className="skill-tag">{k.tag}</p>
                   <h3>{k.title}</h3>

@@ -950,3 +950,22 @@ html.stopped .dp * { animation-play-state: paused !important; }
 .bench .note { margin-top: 18px; }
 @media (max-width: 960px) { .bench-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .bench-grid { grid-template-columns: 1fr; } }
+
+/* ── polish from the review on a real desktop ── */
+main > section { padding-top: 104px; padding-bottom: 104px; }
+main pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
+main pre { overflow-x: hidden; }
+.hud-caret { display: inline-block; width: 0.5em; height: 0.8em; margin: 0 0.04em; background: var(--ember); vertical-align: baseline; box-shadow: 0 0 10px var(--ember); }
+.keys { display: inline-flex; gap: 4px; vertical-align: 1px; }
+.skill-media { position: relative; display: block; aspect-ratio: 1280 / 650; overflow: hidden; background: var(--deep); border-bottom: 1px solid var(--line); }
+.skill-media video, .skill-media img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s cubic-bezier(0.2, 0.9, 0.2, 1), filter 0.4s; filter: saturate(0.9) brightness(0.85); }
+.skill:hover .skill-media video, .skill:hover .skill-media img { transform: scale(1.03); filter: none; }
+.skill-media::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, rgba(11, 13, 20, 0.75)); pointer-events: none; transition: opacity 0.3s; }
+.skill-media.is-playing::after { opacity: 0; }
+.skill-play { position: absolute; left: 14px; bottom: 12px; z-index: 2; display: inline-flex; align-items: center; gap: 8px; padding: 8px 13px; border-radius: 999px;
+  border: 1px solid rgba(255, 122, 47, 0.55); background: rgba(11, 13, 20, 0.72); backdrop-filter: blur(6px); color: var(--text); font: 500 13px/1 var(--sans);
+  cursor: pointer; text-decoration: none; transition: background 0.2s, border-color 0.2s, opacity 0.3s; }
+.skill-play svg { color: var(--ember); }
+.skill-play:hover { background: rgba(255, 122, 47, 0.18); border-color: var(--ember); }
+.skill-media.is-playing .skill-play { opacity: 0; }
+.skill-media:hover .skill-play { opacity: 1; }

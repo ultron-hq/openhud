@@ -93,6 +93,14 @@ export function MaskField() {
         size = Math.min(h * 0.8, w * 0.4, 640);
         ox = Math.min(w * 0.74, w / 2 + 600 - size * 0.55) - size / 2;
         oy = (h - size) / 2;
+        // The HUD around the reticle (1.12x its size) must stay clear of the headline.
+        const copy = cv.parentElement?.querySelector(".hero-copy");
+        if (copy) {
+          const textRight = copy.getBoundingClientRect().right - r.left + 28;
+          size = Math.min(size, ((w - textRight) / 1.12) * 1.08);
+          ox = Math.max(ox + size / 2, textRight + size * 0.56) - size / 2;
+          oy = (h - size) / 2;
+        }
       } else {
         size = Math.min(w * 0.72, 340);
         ox = (w - size) / 2;

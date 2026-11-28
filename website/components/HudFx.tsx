@@ -22,20 +22,26 @@ const FRAMES = [
 const GLYPHS = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#%/<>";
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** Types a heading in from left to right; the rest is laid out but invisible, so nothing moves. */
 function decode(el: HTMLElement, final: string, ms: number) {
   if (reduced() || stopped()) {
     el.textContent = final;
     return;
   }
+  const shown = document.createElement("span");
+  const rest = document.createElement("span");
+  rest.style.opacity = "0";
+  const caret = document.createElement("span");
+  caret.className = "hud-caret";
+  el.replaceChildren(shown, caret, rest);
   const start = performance.now();
   const tick = (now: number) => {
     const k = Math.min(1, (now - start) / ms);
-    const fixed = Math.floor(k * final.length);
-    el.textContent = final
-      .split("")
-      .map((c, i) => (i < fixed || c === " " || c === "," ? c : GLYPHS[(Math.random() * GLYPHS.length) | 0]))
-      .join("");
+    const n = Math.round(k * final.length);
+    shown.textContent = final.slice(0, n);
+    rest.textContent = final.slice(n);
     if (k < 1) requestAnimationFrame(tick);
+    else el.textContent = final;
   };
   requestAnimationFrame(tick);
 }
@@ -87,7 +93,7 @@ export function HudFx() {
           seen.add(e.target);
           const el = e.target as HTMLElement;
           el.classList.add("hud-in");
-          if (el.classList.contains("hud-h") && el.dataset.hudText) decode(el, el.dataset.hudText, 700);
+          if (el.classList.contains("hud-h") && el.dataset.hudText) decode(el, el.dataset.hudText, 520);
           if (el.tagName === "SECTION" && !reduced()) {
             const scan = document.createElement("div");
             scan.className = "hud-scan";

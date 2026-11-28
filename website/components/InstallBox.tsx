@@ -72,3 +72,15 @@ export function InstallBox() {
     </div>
   );
 }
+
+/** The prompt-bar shortcut for this visitor's computer: ⌥ Space on a Mac, Ctrl Space elsewhere. */
+export function Shortcut() {
+  const [mac, setMac] = useState(false);
+  useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.userAgent)), []);
+  const keys = mac ? ["⌥", "Space"] : ["Ctrl", "Space"];
+  return (
+    <span className="keys">
+      {keys.map((k) => <kbd key={k}>{k}</kbd>)}
+    </span>
+  );
+}
