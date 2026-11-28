@@ -68,6 +68,20 @@
   :root[data-os="macos"] main { padding-top: 50px; }
   li.warn { border-color: rgba(255, 176, 86, 0.45); background: rgba(255, 122, 47, 0.07); }
   li.warn .n { color: #ffb056; }
+  /* the drag-into-the-list guide (macOS 26 often won't add a new app to the list by itself) */
+  .guide { margin-top: 12px; padding: 14px; border-radius: var(--r-sm); border: 1px dashed rgba(255, 176, 86, 0.45); background: rgba(255, 122, 47, 0.05); }
+  .guide-art { position: relative; display: flex; justify-content: space-between; align-items: center; height: 86px; margin-bottom: 10px; }
+  .ga-finder, .ga-list { display: grid; gap: 4px; justify-items: center; width: 42%; height: 80px; padding: 8px; border-radius: 8px; background: var(--ink); border: 1px solid var(--line); font-size: 10.5px; color: var(--muted); }
+  .ga-finder img { width: 30px; height: 30px; } .ga-finder em { font-style: normal; color: var(--text-2); }
+  .ga-list { justify-items: stretch; align-content: start; }
+  .ga-list span { text-align: center; }
+  .ga-list i { height: 10px; border-radius: 3px; background: var(--raised); }
+  .ga-slot { outline: 1px dashed rgba(255, 176, 86, 0.6); animation: slot 2.6s ease-in-out infinite; }
+  .ga-drag { position: absolute; width: 28px; height: 28px; left: 18%; top: 34px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.6)); animation: drag 2.6s ease-in-out infinite; }
+  @keyframes drag { 0%, 12% { transform: translate(0, 0); opacity: 0; } 20% { opacity: 1; } 70% { transform: translate(calc(min(42vw, 230px)), 8px); opacity: 1; } 85%, 100% { transform: translate(calc(min(42vw, 230px)), 8px); opacity: 0; } }
+  @keyframes slot { 0%, 65% { background: var(--raised); } 75%, 100% { background: rgba(95, 214, 143, 0.4); } }
+  .guide-steps { list-style: decimal; padding-left: 18px; display: grid; gap: 4px; }
+  .guide-steps li { display: list-item; padding: 0; border: 0; background: none; font-size: 13px; color: var(--text-2); }
   .tray { display: inline-flex; padding: 2px 7px; border-radius: 5px; background: var(--raised); border: 1px solid var(--line); font: 600 12px/1.4 var(--mono); }
 </style></head>
 <body><div class="drag" data-tauri-drag-region></div><main>
@@ -113,7 +127,20 @@
           <div class="acts"><button data-ask="accessibility">Allow</button><button class="ghost" data-open="accessibility">Open Settings ↗</button></div>
         </div>
       </div>
-      <p class="tip" id="perm-tip">In the window macOS opens, turn on <b>OpenHUD</b>. This list updates by itself.</p>
+      <div class="guide" id="guide" hidden>
+        <div class="guide-art" aria-hidden="true">
+          <div class="ga-finder"><span>Finder</span><img src="logo.png" alt=""><em>OpenHUD</em></div>
+          <img class="ga-drag" src="logo.png" alt="">
+          <div class="ga-list"><span>Privacy &amp; Security</span><i></i><i></i><i class="ga-slot"></i></div>
+        </div>
+        <ol class="guide-steps">
+          <li>In System Settings, find <b>OpenHUD</b> in the list and switch it on.</li>
+          <li>Not in the list? <b>Drag OpenHUD</b> from the Finder window we opened into the list.</li>
+          <li>Or click <b>+</b> under the list and choose Applications → OpenHUD.</li>
+        </ol>
+        <p class="tip">This window stays on top until both are on, and updates by itself.</p>
+      </div>
+      <p class="tip" id="perm-tip">Click Open Settings: macOS shows the exact page, and Finder shows OpenHUD ready to drag in.</p>
       <div class="acts" id="relaunch-row" hidden><button class="primary" id="relaunch">Relaunch OpenHUD to finish</button><span class="tip">Screen Recording takes effect after a restart</span></div>
     </div></li>
 
@@ -221,7 +248,13 @@ $("answerer").querySelectorAll("button").forEach((b) => b.onclick = async () => 
 // ── permissions (macOS) ──
 let asked = false;
 document.querySelectorAll("[data-ask]").forEach((b) => b.onclick = () => { if (b.dataset.ask === "screen") asked = true; invoke("request_permission", { pane: b.dataset.ask }); });
-document.querySelectorAll("[data-open]").forEach((b) => b.onclick = () => invoke("open_settings", { pane: b.dataset.open }));
+document.querySelectorAll("[data-open]").forEach((b) => b.onclick = () => {
+  // the exact privacy pane, OpenHUD selected in Finder to drag in, and this window on top
+  invoke("open_settings", { pane: b.dataset.open });
+  invoke("reveal_app");
+  invoke("pin_welcome", { on: true });
+  $("guide").hidden = false;
+});
 $("relaunch").onclick = () => invoke("relaunch");
 function setPerm(id, on) {
   const row = $(id), pill = row.querySelector("[data-pill]");
@@ -235,7 +268,11 @@ async function perms() {
   $("perm-count").textContent = `${n} of 2 enabled`; $("perm-count").className = "pill " + (n === 2 ? "ok" : "need");
   $("relaunch-row").hidden = !(asked && !p.screen);
   $("s-perm").classList.toggle("done", n === 2);
-  if (n === 2) $("perm-tip").textContent = "All set. Every AI app you connected can now see and click through OpenHUD.";
+  if (n === 2) {
+    $("perm-tip").textContent = "All set. Every AI app you connected can now see and click through OpenHUD.";
+    $("guide").hidden = true;
+    invoke("pin_welcome", { on: false });
+  }
 }
 
 async function load() {

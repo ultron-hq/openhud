@@ -3257,6 +3257,7 @@ dependencies = [
  "tauri-plugin-autostart",
  "tauri-plugin-global-shortcut",
  "ultron-core",
+ "window-vibrancy",
 ]
 
 [[package]]

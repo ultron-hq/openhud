@@ -1091,5 +1091,4 @@ mod tests {
         // this same program under an old name (an alias) is ours
         assert!(legacy_ours("ultron-hands", exe().to_str().unwrap()));
     }
-
 }

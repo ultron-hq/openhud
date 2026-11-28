@@ -117,3 +117,7 @@ kbd { font: 500 11px/1 var(--mono); color: var(--text-2); border: 1px solid var(
 .foot .keys { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .foot .keys kbd { font-size: 10.5px; padding: 2px 5px; }
 .foot .keys span { margin-right: 6px; }
+
+/* macOS 26 Liquid Glass: let the glass show through more; it brings its own contrast */
+:root[data-glass="liquid"] { --surface: rgba(14, 10, 9, 0.42); }
+:root[data-glass="liquid"] .bar, :root[data-glass="liquid"] .island { border-color: rgba(255, 255, 255, 0.18); }

@@ -5,3 +5,7 @@ document.documentElement.dataset.os = window.OS;
 window.KEYS = window.OS === "macos"
   ? { enter: "↩", esc: "esc", cancel: "⌘ .", up: "↑" }
   : { enter: "Enter", esc: "Esc", cancel: "Ctrl+.", up: "↑" };
+// macOS: is the window behind this page Liquid Glass (macOS 26) or frosted glass?
+try {
+  window.__TAURI__.core.invoke("glass_kind").then((k) => { if (k) document.documentElement.dataset.glass = k; });
+} catch {}

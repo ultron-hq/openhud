@@ -134,6 +134,28 @@ pub async fn connect_agents() -> Result<String, String> {
     .map_err(|e| e.to_string())?
 }
 
+/// Show OpenHUD.app selected in Finder, ready to drag into a privacy list (on macOS 26 the
+/// system prompt often doesn't add a new app to the list by itself).
+#[tauri::command]
+pub fn reveal_app() {
+    #[cfg(target_os = "macos")]
+    {
+        let target = bundle().or_else(|| std::env::current_exe().ok());
+        if let Some(t) = target {
+            let _ = Command::new("open").arg("-R").arg(t).spawn();
+        }
+    }
+}
+
+/// Keep the welcome window above System Settings while permissions are being granted,
+/// so its status can be watched flipping to "Enabled".
+#[tauri::command]
+pub fn pin_welcome(app: AppHandle, on: bool) {
+    if let Some(w) = app.get_webview_window("welcome") {
+        let _ = w.set_always_on_top(on);
+    }
+}
+
 /// Every AI app OpenHUD can connect, with its status: "connected", "off" (installed,
 /// not connected), "missing" or "other" (something else uses the openhud name).
 #[tauri::command]

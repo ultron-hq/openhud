@@ -303,6 +303,14 @@ fn local(text: &str, app: &App) -> Result<String, String> {
     }
 }
 
+static GLASS: Mutex<&'static str> = Mutex::new("");
+
+/// "liquid" (macOS 26 Liquid Glass), "vibrancy" (older macOS) or "" (a solid surface).
+#[tauri::command]
+fn glass_kind() -> &'static str {
+    *GLASS.lock().unwrap()
+}
+
 /// "macos", "windows" or "linux", so each window can follow its OS's conventions.
 #[tauri::command]
 fn platform() -> &'static str {
@@ -590,6 +598,9 @@ fn main() {
             ask,
             request,
             platform,
+            glass_kind,
+            onboard::reveal_app,
+            onboard::pin_welcome,
             agent_name,
             set_shortcut,
             answerer,
@@ -685,21 +696,34 @@ fn main() {
             }
             tray.build(app)?;
 
-            // macOS: real frosted glass behind the bar and the island.
+            // macOS 26+: Liquid Glass behind the bar and the island; older macOS: frosted
+            // glass (NSVisualEffectView). The windows read which one with `glass_kind`.
             #[cfg(target_os = "macos")]
             {
                 use tauri::window::{Effect, EffectState, EffectsBuilder};
+                use window_vibrancy::{apply_liquid_glass, LiquidGlassOptions, NSGlassEffectViewStyle};
+                let mut kind = "liquid";
                 for (label, radius) in [("bar", 16.0), ("island", 26.0)] {
                     if let Some(w) = app.get_webview_window(label) {
-                        let _ = w.set_effects(
-                            EffectsBuilder::new()
-                                .effect(Effect::HudWindow)
-                                .state(EffectState::Active)
+                        let glass = apply_liquid_glass(
+                            &w,
+                            LiquidGlassOptions::new(NSGlassEffectViewStyle::Regular)
                                 .radius(radius)
-                                .build(),
+                                .tint_color((18, 11, 9, 150)),
                         );
+                        if glass.is_err() {
+                            kind = "vibrancy";
+                            let _ = w.set_effects(
+                                EffectsBuilder::new()
+                                    .effect(Effect::HudWindow)
+                                    .state(EffectState::Active)
+                                    .radius(radius)
+                                    .build(),
+                            );
+                        }
                     }
                 }
+                *GLASS.lock().unwrap() = kind;
             }
             // macOS: no Dock icon; OpenHUD lives in the menu bar and the island.
             #[cfg(target_os = "macos")]
