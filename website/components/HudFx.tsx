@@ -15,7 +15,7 @@ import { stopped } from "./stop";
  */
 
 const FRAMES = [
-  ".skill", ".provider", ".app-visual", ".hero-clip",
+  ".skill", ".provider", ".app-visual", ".hero-clip", ".bench-card",
   "main pre:not(.install pre)", ".docs-cards > *", ".docs-table", ".estop-plinth",
 ].join(",");
 

@@ -12,12 +12,22 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://openhud.ai"),
   title: "OpenHUD: let any AI agent use your PC like a human",
   description:
-    "OpenHUD is a desktop agent for Windows, macOS and Linux, free to use at home and at work. Press Ctrl+Space and ask, or give Claude Code, Codex and any MCP agent the mouse and keyboard.",
-  icons: { icon: "/logo.svg" },
+    "OpenHUD lets Claude Code, Codex and any MCP agent see your screen, click and type, or teach you any app while you click. Windows, macOS and Linux. Fair source, free to use at home and at work.",
+  alternates: { canonical: "/" },
+  icons: { icon: "/logo.svg", apple: "/logo.png" },
   openGraph: {
-    title: "OpenHUD",
-    description: "A fair-source desktop agent, free to use at home and at work. Press Ctrl+Space and ask, or give your AI agent the mouse.",
-    images: ["/logo.png"],
+    type: "website",
+    url: "https://openhud.ai",
+    siteName: "OpenHUD",
+    title: "OpenHUD: let any AI agent use your PC like a human",
+    description: "Claude Code, Codex and any MCP agent can see your screen, click and type. 600/600 clicks on target across Windows, macOS and Linux.",
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "OpenHUD: let any AI agent use your PC like a human" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "OpenHUD: let any AI agent use your PC like a human",
+    description: "Claude Code, Codex and any MCP agent can see your screen, click and type.",
+    images: ["/og.png"],
   },
 };
 

@@ -45,6 +45,22 @@ Then ask your agent:
 > each checked against the original before it ships with
 > [rust-anything](https://github.com/erkamyaman/rust-anything). See the [roadmap](ROADMAP.md).
 
+## Measured, not promised
+
+Every change runs [a precision benchmark](tests/e2e/bench.py) on real CI desktops: Hands
+clicks 150 targets of 8 to 40 px through its own MCP server, the way an agent does, and types
+five scripts.
+
+| Desktop | Screen scale | Clicks on target | Median click | Typing exact |
+| --- | --- | --- | --- | --- |
+| Windows 11 | 1.0x | **150/150** | 47 ms | 4/5 |
+| macOS, Apple silicon | 1.0x | **150/150** | 143 ms | 5/5 |
+| macOS, Intel | 1.5x | **150/150** | 163 ms | 5/5 |
+| Linux (X11) | 1.25x | **150/150** | 26 ms | 4/5 |
+
+**600/600 clicks on target**, including 8 px icons on scaled HiDPI screens. The open miss is
+emoji on Windows and Linux. [Run of 2026-11-28](https://github.com/ultron-hq/openhud/actions/runs/46171266644).
+
 ## How OpenHUD works
 
 Claude Code, Codex and other agents can edit files but can't click. OpenHUD gives them a mouse

@@ -11,6 +11,7 @@ import { HeroClip } from "@/components/HeroClip";
 import { Footer } from "@/components/Footer";
 import { DiscordIcon } from "@/components/DiscordIcon";
 import { REPO, getStars, DISCORD } from "@/lib/site";
+import { BENCH } from "@/lib/bench";
 
 
 function Keys({ keys }: { keys: string[] }) {
@@ -109,6 +110,28 @@ export default async function Home() {
             <p className="note">Hands ships today for Windows, macOS and Linux. The full desktop app is being rewritten in Rust, <a href={`${REPO}/blob/main/ROADMAP.md`}>see the roadmap</a></p>
           </div>
           <DemoPlayer />
+        </section>
+
+        <section className="bench" id="bench">
+          <div className="section-head">
+            <h2>Measured, not promised</h2>
+            <p>Every change runs a benchmark on real Windows, macOS and Linux machines: Hands clicks {BENCH.targets} targets of 8 to 40 pixels the way an agent does, and types English, accented text, Arabic, Chinese and emoji</p>
+          </div>
+          <div className="bench-total">
+            <b>{BENCH.rows.reduce((n, r) => n + r.hits, 0)}/{BENCH.rows.length * BENCH.targets}</b>
+            <span>clicks on target, including 8 px icons and scaled HiDPI screens</span>
+          </div>
+          <div className="bench-grid">
+            {BENCH.rows.map((r) => (
+              <div key={r.os} className="bench-card">
+                <p className="bench-os">{r.os}<em>{r.scale}</em></p>
+                <p className="bench-big">{Math.round((r.hits / BENCH.targets) * 100)}%<small> on target</small></p>
+                <p className="bench-row"><span>Median click</span><b>{r.median} ms</b></p>
+                <p className="bench-row"><span>Typing exact</span><b>{r.typing} scripts</b></p>
+              </div>
+            ))}
+          </div>
+          <p className="note">Run of {BENCH.date}. <a href={BENCH.run}>See the run</a> · <a href={`${REPO}/blob/main/tests/e2e/bench.py`}>the benchmark</a>. The one miss so far is emoji on Windows and Linux, being fixed</p>
         </section>
 
         <section className="hands" id="hands">
