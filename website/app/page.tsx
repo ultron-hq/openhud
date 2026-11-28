@@ -1,4 +1,4 @@
-import { Keyboard, Timer, BookMarked, Cpu, Mic, Puzzle, Scale, Monitor, Plug } from "lucide-react";
+import { Keyboard, Timer, BookMarked, Cpu, Mic, Puzzle, Scale, Monitor, Plug, Star } from "lucide-react";
 import { MaskField } from "@/components/MaskField";
 import { HudOverlay } from "@/components/HudOverlay";
 import { Header } from "@/components/Header";
@@ -92,7 +92,7 @@ export default async function Home() {
                 <DownloadButton release={release} />
                 <div className="actions">
                   <a className="btn btn-quiet" href="#demo">See it work</a>
-                  <a className="btn btn-quiet" href={REPO}>GitHub</a>
+                  <a className="btn btn-quiet" href={REPO}><Star size={16} strokeWidth={1.8} />Star on GitHub</a>
                 </div>
               </div>
               <ul className="facts">

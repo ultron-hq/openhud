@@ -15,6 +15,9 @@ so it can do anything that needs a person at the computer, or teach you how whil
   <a href="#license"><img src="https://img.shields.io/badge/license-FSL--1.1--ALv2-555" alt="Functional Source License"></a>
 </p>
 
+<p align="center"><img src="assets/teach-demo.gif" width="720" alt="OpenHUD Teach mode: the agent highlights Indicators on TradingView, then the RSI search result, while the person does the clicking"><br>
+<sub>Teach mode: Codex points at each button on TradingView; the person does the clicking.</sub></p>
+
 <p align="center"><a href="https://openhud.ai">Website</a> · <a href="https://openhud.ai/docs">Docs</a> · <a href="https://discord.gg/32uFQ8PUQB">Discord</a> · <a href="#install">Install</a> · <a href="ROADMAP.md">Roadmap</a> · <a href="CONTRIBUTING.md">Contributing</a></p>
 
 ## Install
