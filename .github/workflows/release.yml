@@ -34,6 +34,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.target }}
+      - name: musl C compiler (ring, used for HTTPS by openhud teach, compiles C)
+        if: contains(matrix.target, 'musl')
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q musl-tools
+          t=${{ matrix.target }}; echo "CC_${t//-/_}=musl-gcc" >> "$GITHUB_ENV"
       - run: cargo build --release --locked -p openhud --target ${{ matrix.target }}
       - name: Package
         shell: bash
