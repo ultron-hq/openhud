@@ -91,6 +91,8 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
 .working .readout { color: var(--accent); }
 :root[data-os="macos"] .flip, :root[data-os="macos"] .meta { display: none; }
 :root[data-os="macos"] .status { display: block; }
+/* the island floats over anything, so it carries more of its own ink than the bar */
+:root[data-os="macos"] .island { background: rgba(16, 17, 20, 0.88); border-color: rgba(255, 255, 255, 0.12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08); }
 
 /* ── prompt bar ── */
 .bar { position: relative; margin: var(--bar-margin); border-radius: var(--r); background: var(--surface-glass);

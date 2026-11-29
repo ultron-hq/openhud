@@ -398,13 +398,18 @@ fn toggle(app: &AppHandle) {
     }
 }
 
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+const ISLAND_MAC_WIDTH: f64 = 340.0;
+
 /// Place a window horizontally centred on the primary monitor, `top` logical px down.
 fn place(app: &AppHandle, label: &str, top: f64) {
     let Some(w) = app.get_webview_window(label) else { return };
     // Some window managers grow small undecorated windows; the island must stay its own
     // size, or its invisible part would block clicks on whatever is under it.
     if label == "island" {
-        let _ = w.set_size(tauri::LogicalSize::new(236.0, 52.0));
+        // macOS shows a live status (the task, the step, a timer readout), so it's wider
+        let width = if cfg!(target_os = "macos") { ISLAND_MAC_WIDTH } else { 236.0 };
+        let _ = w.set_size(tauri::LogicalSize::new(width, 52.0));
         // GTK gives the webview a 200 px minimum height; ask for the island's own size.
         #[cfg(target_os = "linux")]
         {
