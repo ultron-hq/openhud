@@ -152,6 +152,29 @@ struct Request {
     ended: f64,
 }
 
+/// "Keep the clock on screen": off by default, so the island only shows while your AI works
+/// or teaches (and, on Windows and Linux, while a timer runs).
+fn island_always() -> bool {
+    saved("desktop-island").as_deref() == Some("always")
+}
+
+#[tauri::command]
+fn island_mode() -> bool {
+    island_always()
+}
+
+#[tauri::command]
+fn set_island_always(app: AppHandle, on: bool) -> bool {
+    save("desktop-island", if on { "always" } else { "auto" });
+    if let Some(t) = app.try_state::<TrayIsland>() {
+        let _ = t.0.set_checked(on);
+    }
+    on
+}
+
+/// The tray's "Keep the clock on screen" switch.
+struct TrayIsland(tauri::menu::CheckMenuItem<tauri::Wry>);
+
 /// Whether OpenHUD's hosted Teach is switched on (checked at start and every 30 minutes).
 static TEACH_LIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -618,7 +641,6 @@ mod agent {
 
 /// What the menu bar shows beside the icon: a timer's time left, a stopwatch's time, or
 /// nothing at all.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn menu_bar_time(c: &Clock) -> String {
     let secs = match (c.kind.as_str(), c.planned) {
         ("timer", Some(p)) => (p - c.elapsed()).max(0.0).ceil() as u64,
@@ -707,6 +729,8 @@ fn main() {
             answerer,
             set_answerer,
             teach_live,
+            island_mode,
+            set_island_always,
             onboard::agent_list,
             onboard::connect_agent,
             fit_bar,
@@ -762,7 +786,9 @@ fn main() {
             let ask_item = MenuItem::with_id(app, "bar", format!("Ask OpenHUD ({hint})"), true, None::<&str>)?;
             let welcome = MenuItem::with_id(app, "welcome", "Set up OpenHUD…", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit OpenHUD", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&ask_item, &welcome, &quit])?;
+            let keep = tauri::menu::CheckMenuItem::with_id(app, "island", "Keep the clock on screen", true, island_always(), None::<&str>)?;
+            let menu = Menu::with_items(app, &[&ask_item, &keep, &welcome, &quit])?;
+            app.manage(TrayIsland(keep.clone()));
             app.manage(TrayAsk(ask_item.clone()));
             let mut tray = TrayIconBuilder::new()
                 .menu(&menu)
@@ -770,6 +796,10 @@ fn main() {
                 .on_menu_event(|app, ev| match ev.id().as_ref() {
                     "bar" => toggle(app),
                     "welcome" => onboard::show(app),
+                    "island" => {
+                        let on = !island_always();
+                        set_island_always(app.clone(), on);
+                    }
                     "quit" => app.exit(0),
                     _ => {}
                 });
@@ -807,27 +837,32 @@ fn main() {
                 std::thread::sleep(std::time::Duration::from_secs(1800));
             });
 
-            // macOS: the island appears only while your AI works or teaches (and a moment
-            // after), and a running timer or stopwatch shows beside the menu-bar icon.
-            #[cfg(target_os = "macos")]
+            // The island appears only while your AI works or teaches (and a moment after),
+            // unless "Keep the clock on screen" is on. A running timer shows beside the
+            // menu-bar icon on a Mac; Windows and Linux have no such spot, so there the
+            // island shows while a timer runs.
             {
                 if let Some(w) = app.get_webview_window("island") {
                     let _ = w.hide();
                 }
                 let handle = app.handle().clone();
+                #[cfg(target_os = "macos")]
                 let tray = _tray.clone();
                 std::thread::spawn(move || {
+                    #[allow(unused_mut, unused_variables)]
                     let (mut shown, mut title) = (false, String::new());
                     loop {
                         std::thread::sleep(std::time::Duration::from_millis(400));
                         let st = handle.state::<App>();
-                        let want = st
+                        let working = st
                             .request
                             .lock()
                             .unwrap()
                             .as_ref()
                             // only agent requests run; timers answer at once
                             .is_some_and(|r| r.status == "running" || (r.ended > 0.0 && now() - r.ended < 4.0));
+                        let timing = !cfg!(target_os = "macos") && !st.clock.lock().unwrap().kind.is_empty();
+                        let want = working || timing || island_always();
                         if want != shown {
                             if let Some(w) = handle.get_webview_window("island") {
                                 if want {
@@ -847,10 +882,13 @@ fn main() {
                             }
                             menu_bar_time(&c)
                         };
+                        #[cfg(target_os = "macos")]
                         if t != title {
                             let _ = tray.set_title(if t.is_empty() { None } else { Some(t.as_str()) });
                             title = t;
                         }
+                        #[cfg(not(target_os = "macos"))]
+                        let _ = t;
                     }
                 });
             }

@@ -5,6 +5,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- The clock island is off by default on every OS: it appears while your AI works or teaches, and on Windows and Linux while a timer runs. "Keep the clock on screen" (in setup and the tray menu) brings back the always-on clock.
+
 ## [0.3.5] - 2026-11-29
 
 ### Added

@@ -50,7 +50,13 @@ function status() {
   // elapsed, as an instrument would show it: 00:12
   if (req && req.status === "running") { if (!started) started = Date.now(); const t = Math.floor((Date.now() - started) / 1000); $("s-time").textContent = `${two(Math.floor(t / 60))}:${two(t % 60)}`; }
   else { started = 0; $("s-time").textContent = req && req.status === "done" ? "DONE" : ""; }
-  if (!req) return s("", "");
+  // nothing happening (the clock is kept on screen): the time, and how to ask
+  const idle = !req || (req.status !== "running" && Date.now() >= flash);
+  if (idle) {
+    const d = new Date();
+    $("s-time").textContent = "";
+    return s(`${two(d.getHours())}:${two(d.getMinutes())}`, `Press ${hint.textContent} to ask`);
+  }
   if (req.status === "running") {
     if (req.step) {
       const [n, caption] = req.step.split("\t");
