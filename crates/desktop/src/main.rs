@@ -191,6 +191,25 @@ fn set_cursor_on(app: AppHandle, on: bool) -> bool {
     on
 }
 
+/// "Read answers aloud" with the system voice: off unless switched on.
+#[tauri::command]
+fn voice_on() -> bool {
+    saved("desktop-voice").as_deref() == Some("on")
+}
+
+#[tauri::command]
+fn set_voice_on(app: AppHandle, on: bool) -> bool {
+    save("desktop-voice", if on { "on" } else { "off" });
+    if let Some(t) = app.try_state::<TrayVoice>() {
+        let _ = t.0.set_checked(on);
+    }
+    let _ = app.emit("voice-changed", on);
+    on
+}
+
+/// The tray's "Read answers aloud" switch.
+struct TrayVoice(tauri::menu::CheckMenuItem<tauri::Wry>);
+
 /// The tray's "Show OpenHUD by the pointer" switch.
 struct TrayCursor(tauri::menu::CheckMenuItem<tauri::Wry>);
 
@@ -444,6 +463,181 @@ fn toggle(app: &AppHandle) {
         });
     }
 }
+
+/// The Hands action log, where every highlight leaves its box in screen pixels.
+fn hands_log() -> std::path::PathBuf {
+    let base = if cfg!(target_os = "linux") {
+        std::env::var_os("XDG_CACHE_HOME")
+            .filter(|v| !v.is_empty())
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| dirs::home_dir().unwrap_or_default().join(".cache"))
+    } else {
+        dirs::cache_dir().unwrap_or_default()
+    };
+    base.join("openhud").join("hands.log.jsonl")
+}
+
+/// New highlights in the Hands log since `from`: Some((box, caption, until)) to point at
+/// one, None (inside Some) when a step ended. Returns the new end of the file.
+fn read_highlights(from: u64) -> (u64, Option<Option<([f64; 4], String, f64)>>) {
+    use std::io::{Read, Seek, SeekFrom};
+    let path = hands_log();
+    let len = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+    if len <= from {
+        return (len, None);
+    }
+    let mut text = String::new();
+    if let Ok(mut f) = std::fs::File::open(&path) {
+        let _ = f.seek(SeekFrom::Start(from));
+        let _ = f.take(256 * 1024).read_to_string(&mut text);
+    }
+    let mut last = None;
+    for line in text.lines() {
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else {
+            continue;
+        };
+        if v["tool"] != "highlight" || v["ok"] != true {
+            continue;
+        }
+        let secs = v["args"]["seconds"].as_f64().unwrap_or(15.0);
+        let b: Vec<f64> = v["box_px"]
+            .as_array()
+            .map(|a| a.iter().filter_map(|x| x.as_f64()).collect())
+            .unwrap_or_default();
+        last = Some(if secs <= 0.0 || b.len() != 4 {
+            None
+        } else {
+            let caption = v["args"]["caption"].as_str().unwrap_or("").to_string();
+            Some(([b[0], b[1], b[2], b[3]], caption, now() + secs.min(180.0)))
+        });
+    }
+    (len, last)
+}
+
+/// The pointer companion's loop (see the setup comment).
+fn companion(handle: AppHandle) {
+    let Some(w) = handle.get_webview_window("cursor") else { return };
+    // GTK gives a webview a 200 px minimum height; keep the window its own size. (Click-
+    // through is set after the window is shown: on Linux the native window doesn't exist
+    // before that, and asking earlier crashes tao.)
+    #[cfg(target_os = "linux")]
+    {
+        use gtk::prelude::{GtkWindowExt, WidgetExt};
+        let w2 = w.clone();
+        let _ = w.run_on_main_thread(move || {
+            if let Ok(gw) = w2.gtk_window() {
+                gw.set_size_request(COMPANION_W, COMPANION_H);
+                gw.resize(COMPANION_W, COMPANION_H);
+            }
+            if let Ok(vbox) = w2.default_vbox() {
+                vbox.set_size_request(COMPANION_W, COMPANION_H);
+            }
+        });
+    }
+    let mut log_end = std::fs::metadata(hands_log()).map(|m| m.len()).unwrap_or(0);
+    let mut point: Option<([f64; 4], f64)> = None; // box, until
+    let mut flight: Option<(std::time::Instant, (f64, f64), (f64, f64))> = None;
+    let (mut at, mut visible, mut want, mut n) = ((f64::NAN, f64::NAN), false, false, 0u32);
+    loop {
+        std::thread::sleep(std::time::Duration::from_millis(16));
+        n = n.wrapping_add(1);
+        // new highlights, ten times a second
+        if n % 6 == 0 {
+            let (end, change) = read_highlights(log_end);
+            log_end = end;
+            if let Some(change) = change {
+                let from = if at.0.is_nan() { None } else { Some(at) };
+                match change {
+                    Some((b, caption, until)) => {
+                        point = Some((b, until));
+                        let _ = w.emit("point", caption);
+                    }
+                    None => {
+                        point = None;
+                        let _ = w.emit("point", serde_json::Value::Null);
+                    }
+                }
+                if let Some(from) = from {
+                    flight = Some((std::time::Instant::now(), from, from));
+                }
+            }
+            if point.is_some_and(|(_, until)| now() > until) {
+                point = None;
+                let _ = w.emit("point", serde_json::Value::Null);
+                if !at.0.is_nan() {
+                    flight = Some((std::time::Instant::now(), at, at));
+                }
+            }
+        }
+        // shown: when switched on, or for an interaction; never over the open bar
+        if n % 8 == 0 {
+            let st = handle.state::<App>();
+            let busy = st
+                .request
+                .lock()
+                .unwrap()
+                .as_ref()
+                .is_some_and(|r| r.status == "running" || (r.ended > 0.0 && now() - r.ended < 8.0));
+            let bar_open = handle.get_webview_window("bar").is_some_and(|b| b.is_visible().unwrap_or(false));
+            want = (cursor_on() || busy || point.is_some()) && !bar_open;
+            if want != visible {
+                if want {
+                    // never take the keyboard from what you're typing in
+                    let _ = w.set_focusable(false);
+                    let _ = w.show();
+                    std::thread::sleep(std::time::Duration::from_millis(60));
+                    let _ = w.set_ignore_cursor_events(true);
+                    let _ = w.set_focusable(false);
+                } else {
+                    let _ = w.hide();
+                }
+                visible = want;
+            }
+        }
+        if !want {
+            continue;
+        }
+        let Ok(p) = handle.cursor_position() else { continue };
+        let scale = handle
+            .monitor_from_point(p.x, p.y)
+            .ok()
+            .flatten()
+            .map(|m| m.scale_factor())
+            .unwrap_or(1.0);
+        // where it belongs: beside the pointer, or parked at the box's right edge
+        let target = match point {
+            Some((b, _)) => (b[2] + 8.0 * scale, (b[1] + b[3]) / 2.0 - 16.0 * scale),
+            None => (p.x + 14.0 * scale, p.y + 14.0 * scale),
+        };
+        let pos = match &mut flight {
+            Some((t0, from, to)) => {
+                *to = target;
+                // ease along a curve that rises a little, about half a second end to end
+                let t = (t0.elapsed().as_secs_f64() / 0.55).min(1.0);
+                let e = 1.0 - (1.0 - t).powi(3);
+                let mid = (
+                    (from.0 + to.0) / 2.0,
+                    (from.1 + to.1) / 2.0 - ((to.0 - from.0).hypot(to.1 - from.1) * 0.2).min(120.0 * scale),
+                );
+                let q = |a: f64, m: f64, b: f64| (1.0 - e).powi(2) * a + 2.0 * (1.0 - e) * e * m + e * e * b;
+                let pos = (q(from.0, mid.0, to.0), q(from.1, mid.1, to.1));
+                if t >= 1.0 {
+                    flight = None;
+                }
+                pos
+            }
+            None => target,
+        };
+        if (pos.0.round(), pos.1.round()) != (at.0.round(), at.1.round()) {
+            at = pos;
+            let _ = w.set_position(tauri::PhysicalPosition::new(pos.0 as i32, pos.1 as i32));
+        }
+    }
+}
+
+/// The companion window's size: room for the reticle, a status line and an answer bubble.
+const COMPANION_W: i32 = 320;
+const COMPANION_H: i32 = 132;
 
 /// When the bar last opened (Unix ms).
 static BAR_OPENED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -798,6 +992,8 @@ fn main() {
             set_island_always,
             cursor_mode,
             set_cursor_on,
+            voice_on,
+            set_voice_on,
             onboard::agent_list,
             onboard::connect_agent,
             fit_bar,
@@ -859,7 +1055,9 @@ fn main() {
             let quit = MenuItem::with_id(app, "quit", "Quit OpenHUD", true, None::<&str>)?;
             let keep = tauri::menu::CheckMenuItem::with_id(app, "island", "Keep the clock on screen", true, island_always(), None::<&str>)?;
             let buddy = tauri::menu::CheckMenuItem::with_id(app, "cursor", "Show OpenHUD by the pointer", true, cursor_on(), None::<&str>)?;
-            let menu = Menu::with_items(app, &[&ask_item, &buddy, &keep, &welcome, &quit])?;
+            let voice = tauri::menu::CheckMenuItem::with_id(app, "voice", "Read answers aloud", true, voice_on(), None::<&str>)?;
+            let menu = Menu::with_items(app, &[&ask_item, &buddy, &voice, &keep, &welcome, &quit])?;
+            app.manage(TrayVoice(voice.clone()));
             app.manage(TrayIsland(keep.clone()));
             app.manage(TrayCursor(buddy.clone()));
             app.manage(TrayAsk(ask_item.clone()));
@@ -869,6 +1067,10 @@ fn main() {
                 .on_menu_event(|app, ev| match ev.id().as_ref() {
                     "bar" => toggle(app),
                     "welcome" => onboard::show(app),
+                    "voice" => {
+                        let on = !voice_on();
+                        set_voice_on(app.clone(), on);
+                    }
                     "cursor" => {
                         let on = !cursor_on();
                         set_cursor_on(app.clone(), on);
@@ -914,72 +1116,14 @@ fn main() {
                 std::thread::sleep(std::time::Duration::from_secs(1800));
             });
 
-            // The companion rides beside the pointer (hidden while the bar is open, or when
-            // switched off). Its window ignores the mouse, so clicks go straight through.
+            // The companion rides beside the pointer. When any AI highlights something on
+            // screen (an agent's `highlight`, or a hosted Teach step), it flies there along a
+            // curve, parks beside the box with the caption, and flies back when the step ends.
+            // With "Show OpenHUD by the pointer" off it still appears for an interaction, like
+            // Clicky's transient mode. It hides while the bar is open; clicks pass through it.
             {
                 let handle = app.handle().clone();
-                std::thread::spawn(move || {
-                    let Some(w) = handle.get_webview_window("cursor") else { return };
-                    // (click-through is set after the window is shown: on Linux the native
-                    // window doesn't exist before that, and asking earlier crashes tao)
-                    // GTK gives a webview a 200 px minimum height; keep it one line tall.
-                    #[cfg(target_os = "linux")]
-                    {
-                        use gtk::prelude::{GtkWindowExt, WidgetExt};
-                        let w2 = w.clone();
-                        let _ = w.run_on_main_thread(move || {
-                            if let Ok(gw) = w2.gtk_window() {
-                                gw.set_size_request(280, 32);
-                                gw.resize(280, 32);
-                            }
-                            if let Ok(vbox) = w2.default_vbox() {
-                                vbox.set_size_request(280, 32);
-                            }
-                        });
-                    }
-                    let (mut last, mut visible, mut want, mut n) = ((f64::NAN, f64::NAN), false, false, 0u32);
-                    loop {
-                        std::thread::sleep(std::time::Duration::from_millis(16));
-                        // checking settings and the bar costs more than a move, so not every frame
-                        if n % 8 == 0 {
-                            let bar_open = handle.get_webview_window("bar").is_some_and(|b| b.is_visible().unwrap_or(false));
-                            want = cursor_on() && !bar_open;
-                            if want != visible {
-                                if want {
-                                    // never take the keyboard from what you're typing in
-                                    let _ = w.set_focusable(false);
-                                    let _ = w.show();
-                                    std::thread::sleep(std::time::Duration::from_millis(60));
-                                    let _ = w.set_ignore_cursor_events(true);
-                                    let _ = w.set_focusable(false);
-                                } else {
-                                    let _ = w.hide();
-                                }
-                                visible = want;
-                                last = (f64::NAN, f64::NAN);
-                            }
-                        }
-                        n = n.wrapping_add(1);
-                        if !want {
-                            continue;
-                        }
-                        let Ok(p) = handle.cursor_position() else { continue };
-                        if (p.x, p.y) == last {
-                            continue;
-                        }
-                        last = (p.x, p.y);
-                        let scale = handle
-                            .monitor_from_point(p.x, p.y)
-                            .ok()
-                            .flatten()
-                            .map(|m| m.scale_factor())
-                            .unwrap_or(1.0);
-                        let _ = w.set_position(tauri::PhysicalPosition::new(
-                            (p.x + 14.0 * scale) as i32,
-                            (p.y + 14.0 * scale) as i32,
-                        ));
-                    }
-                });
+                std::thread::spawn(move || companion(handle));
             }
 
             // The island appears only while your AI works or teaches (and a moment after),

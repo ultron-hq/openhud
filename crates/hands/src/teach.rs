@@ -92,8 +92,24 @@ fn lesson(goal: &str) -> Result<String, String> {
             "step {n}: {caption}{}",
             if say.is_empty() { String::new() } else { format!(" ({say})") }
         );
+        // the same record an agent's highlight leaves, so the app's pointer companion flies here
+        let (p0, p1) = (screen::to_pixels(x0, y0), screen::to_pixels(x1, y1));
+        let mut rec = serde_json::Map::new();
+        rec.insert("tool".into(), json!("highlight"));
+        rec.insert("args".into(), json!({"caption": caption, "seconds": STEP_WAIT.as_secs()}));
+        rec.insert("ok".into(), json!(true));
+        rec.insert("box_px".into(), json!([p0.0, p0.1, p1.0, p1.1]));
+        rec.insert("source".into(), json!("teach"));
+        crate::log::write(rec);
         let done = wait_for_step()?;
         overlay::clear();
+        // the step is over: the companion goes back to the pointer
+        let mut rec = serde_json::Map::new();
+        rec.insert("tool".into(), json!("highlight"));
+        rec.insert("args".into(), json!({"seconds": 0}));
+        rec.insert("ok".into(), json!(true));
+        rec.insert("source".into(), json!("teach"));
+        crate::log::write(rec);
         if !done {
             return Ok(format!("I'll stop here. The next step was: {caption}."));
         }

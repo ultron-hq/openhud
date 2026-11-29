@@ -21,7 +21,16 @@
   .tag em { font: 500 10px/1 var(--readout); font-stretch: 87.5%; letter-spacing: 0.06em; font-style: normal; color: var(--accent); flex: none; }
   .tag span { overflow: hidden; text-overflow: ellipsis; }
   .buddy.done .tag em { color: var(--ok); }
-  .buddy.working .tag, .buddy.done .tag { display: inline-flex; }
+  .buddy.working .tag, .buddy.done .tag, .buddy.pointing .tag { display: inline-flex; }
+  .buddy.pointing .mark .mk-arcs path, .buddy.pointing .mark .mk-ring { stroke: var(--accent); }
+  .buddy.pointing .tag em { color: var(--accent); }
+  /* the answer, beside the pointer for a few seconds (the bar holds the whole of it) */
+  .bubble { display: none; margin: 4px 0 0 36px; max-width: 276px; padding: 10px 12px; border-radius: 12px;
+    background: rgba(18, 19, 22, 0.94); border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 24px rgba(0, 0, 0, 0.45);
+    color: var(--text); font: 400 13px/19px var(--sans); animation: in 0.2s var(--ease) both;
+    display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .bubble[hidden] { display: none; }
   @keyframes in { from { opacity: 0; transform: translateX(-4px); } }
 </style></head>
 <body>
@@ -35,19 +44,50 @@
   </div>
   <div class="tag"><em id="t-kind"></em><span id="t-text"></span></div>
 </div>
+<div class="bubble" id="bubble" hidden></div>
 <script>
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 const $ = (id) => document.getElementById(id);
 const two = (n) => String(n).padStart(2, "0");
-let req = null, flash = 0, agent = "";
+let req = null, flash = 0, agent = "", pointing = null, voice = false;
+
+// Soft sounds: a rising blip when work starts, two notes when it's done. Made here, quietly.
+let audio;
+function tone(freqs, gap = 0.09) {
+  try {
+    audio = audio || new AudioContext();
+    freqs.forEach((f, i) => {
+      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * gap;
+      o.type = "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+      o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.2);
+    });
+  } catch {}
+}
+// Read the answer aloud with the system voice (when switched on in the tray menu).
+function say(text) {
+  if (!voice || !("speechSynthesis" in window) || !text) return;
+  try {
+    speechSynthesis.cancel();
+    const first = text.split(/(?<=[.!?])\s/).slice(0, 2).join(" ").slice(0, 300);
+    speechSynthesis.speak(new SpeechSynthesisUtterance(first));
+  } catch {}
+}
+invoke("voice_on").then((v) => { voice = !!v; }).catch(() => {});
+listen("voice-changed", (e) => { voice = !!e.payload; if (!voice) try { speechSynthesis.cancel(); } catch {} });
+// The AI is pointing at something: the window flies there (the app moves it), this shows what.
+listen("point", (e) => { pointing = e.payload; if (pointing !== null) tone([660]); draw(); });
 
 function draw() {
   const b = $("buddy");
   const running = !!req && req.status === "running";
   const done = !running && Date.now() < flash;
-  b.className = "buddy " + (running ? "working" : done ? "done" : "idle");
-  if (running && req.step) {
+  b.className = "buddy " + (pointing !== null ? "pointing" : running ? "working" : done ? "done" : "idle");
+  $("bubble").hidden = !(done && req && req.output && pointing === null);
+  if (pointing !== null) {
+    $("t-kind").textContent = "LOOK HERE"; $("t-text").textContent = pointing || "Your AI is pointing at this";
+  } else if (running && req.step) {
     const [n, caption] = req.step.split("\t");
     $("t-kind").textContent = `STEP ${two(+n || 0)}`; $("t-text").textContent = caption || "";
   } else if (running) {
@@ -60,7 +100,12 @@ function draw() {
 function onRequest(r) {
   const was = req && req.status;
   req = r;
-  if (r && was === "running" && r.status !== "running") flash = Date.now() + 4000;
+  if (r && was !== "running" && r.status === "running") tone([440, 660], 0.07);
+  if (r && was === "running" && r.status !== "running") {
+    flash = Date.now() + 8000;
+    $("bubble").textContent = (r.output || "").trim();
+    if (r.status === "done") { tone([660, 880]); say(r.output); }
+  }
   draw();
 }
 listen("request", (e) => onRequest(e.payload));

@@ -1,10 +1,11 @@
 {
   "identifier": "default",
-  "description": "The island and the prompt bar",
+  "description": "The island, the prompt bar, setup and the pointer companion",
   "windows": [
     "island",
     "bar",
-    "welcome"
+    "welcome",
+    "cursor"
   ],
   "permissions": [
     "core:default",

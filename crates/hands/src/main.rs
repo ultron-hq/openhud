@@ -445,6 +445,11 @@ fn run_tool(tool: &Tool, raw: &Map<String, Value>) -> Value {
     rec.insert("tool".into(), json!(tool.name));
     rec.insert("args".into(), Value::Object(shown));
     rec.insert("ok".into(), json!(out.is_ok()));
+    if out.is_ok() && tool.name == "highlight" {
+        let n = |k: &str| args.get(k).and_then(Value::as_i64).unwrap_or(0) as i32;
+        let (a, b) = (screen::to_pixels(n("x0"), n("y0")), screen::to_pixels(n("x1"), n("y1")));
+        rec.insert("box_px".into(), json!([a.0.min(b.0), a.1.min(b.1), a.0.max(b.0), a.1.max(b.1)]));
+    }
     if let Err(e) = &out {
         rec.insert("error".into(), json!(e.0));
     }

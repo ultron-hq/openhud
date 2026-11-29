@@ -6,6 +6,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- When your AI points at something (an agent's highlight, or a Teach step), the companion flies there along a curve, shows "LOOK HERE" with the caption, and flies back when the step ends.
+- Answers appear in a bubble beside the pointer for a few seconds, with soft start and finish sounds; "Read answers aloud" (tray menu) speaks them with the system voice.
 - OpenHUD lives by your mouse pointer: a small reticle that stays quiet at rest and, while your AI works or teaches, turns and shows one line ("STEP 02  Click Indicators"). Click-through, so it never gets in the way. Switch it off in setup or the tray menu.
 
 ### Changed

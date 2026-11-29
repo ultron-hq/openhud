@@ -218,6 +218,16 @@ pub fn changed(a: &image::GrayImage, b: &image::GrayImage) -> f64 {
     n as f64 / (a.width() * a.height()).max(1) as f64
 }
 
+/// A point in the last screenshot in screen pixels (physical desktop coordinates), for
+/// telling the app where something is: its pointer companion flies there.
+pub fn to_pixels(x: i32, y: i32) -> (i32, i32) {
+    let f = frame();
+    (
+        (x as f64 * f.scale).round() as i32 + f.ox,
+        (y as f64 * f.scale).round() as i32 + f.oy,
+    )
+}
+
 /// Map a point in the last screenshot to input coordinates, refusing points off screen.
 pub fn to_screen(x: i32, y: i32) -> Result<(i32, i32), HandsError> {
     let f = frame();
