@@ -170,7 +170,7 @@ export default async function Home() {
           <div className="section-head">
             <h2>Your agent asks, OpenHUD clicks</h2>
             <p>The agent on the left, the screen it drives on the right. Every step is a look, an action and a check, and you see each one. Pick a skill</p>
-            <p className="note">Hands ships today for Windows, macOS and Linux. The full desktop app is being rewritten in Rust, <a href={`${REPO}/blob/main/ROADMAP.md`}>see the roadmap</a></p>
+            <p className="note">Runs on Windows, macOS and Linux: the OpenHUD app, or only the hands for the AI agent you already use</p>
           </div>
           <DemoPlayer />
         </section>
