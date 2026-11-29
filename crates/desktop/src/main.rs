@@ -143,8 +143,13 @@ struct Request {
     /// "running", "done", "error" or "cancelled"
     status: String,
     output: String,
+    /// While a lesson runs: "<n>\t<caption>" for the step on screen
+    step: String,
     #[serde(skip)]
     pid: Option<u32>,
+    /// When an agent request finished (Unix seconds), 0 for local ones
+    #[serde(skip)]
+    ended: f64,
 }
 
 static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -170,6 +175,8 @@ fn cancel(app: State<'_, App>, handle: AppHandle) -> Option<Request> {
         }
         r.status = "cancelled".into();
         r.output = "Cancelled. It stopped before answering.".into();
+        r.step.clear();
+        r.ended = now();
         publish(&handle, r);
     }
     Some(r.clone())
@@ -197,17 +204,30 @@ fn ask(text: String, app: State<'_, App>, handle: AppHandle) -> Request {
         *app.request.lock().unwrap() = Some(r.clone());
         std::thread::spawn(move || {
             let state = handle.state::<App>();
-            let result = agent::run(&text, id, |pid| {
-                if let Some(cur) = state.request.lock().unwrap().as_mut().filter(|c| c.id == id) {
-                    cur.pid = Some(pid);
-                }
-            });
+            let result = agent::run(
+                &text,
+                id,
+                |pid| {
+                    if let Some(cur) = state.request.lock().unwrap().as_mut().filter(|c| c.id == id) {
+                        cur.pid = Some(pid);
+                    }
+                },
+                |step| {
+                    let mut slot = state.request.lock().unwrap();
+                    if let Some(cur) = slot.as_mut().filter(|c| c.id == id && c.status == "running") {
+                        cur.step = step;
+                        publish(&handle, cur);
+                    }
+                },
+            );
             let mut slot = state.request.lock().unwrap();
             // Only the current, still-running request may take the answer.
             let Some(cur) = slot.as_mut().filter(|c| c.id == id && c.status == "running") else {
                 return;
             };
             cur.pid = None;
+            cur.step.clear();
+            cur.ended = now();
             match result {
                 Ok(out) => {
                     cur.status = "done".into();
@@ -465,7 +485,7 @@ mod agent {
 
     /// Hand the request to Claude Code, or Codex, with OpenHUD available. `started`
     /// gets the process id so the request can be cancelled.
-    pub fn run(text: &str, id: u64, started: impl FnOnce(u32)) -> Result<String, String> {
+    pub fn run(text: &str, id: u64, started: impl FnOnce(u32), progress: impl Fn(String)) -> Result<String, String> {
         let prompt = format!("{BRIEF}\n\n{text}");
         let mut answer_file = None;
         // The prompt goes in on stdin, never as an argument: npm installs Claude Code and
@@ -482,17 +502,39 @@ mod agent {
                 use std::io::Write;
                 let _ = stdin.write_all(text.as_bytes());
             }
-            let out = child.wait_with_output().map_err(|e| e.to_string())?;
-            let answer = String::from_utf8_lossy(&out.stdout).trim().to_string();
-            return if out.status.success() && !answer.is_empty() {
+            // the answer on stdout; each "step <n>: <caption> (<why>)" on stderr as it happens
+            let mut out_pipe = child.stdout.take();
+            let reader = std::thread::spawn(move || {
+                let mut s = String::new();
+                if let Some(p) = out_pipe.as_mut() {
+                    let _ = p.read_to_string(&mut s);
+                }
+                s
+            });
+            let mut last_err = String::new();
+            if let Some(err) = child.stderr.take() {
+                use std::io::BufRead;
+                for line in std::io::BufReader::new(err).lines().map_while(Result::ok) {
+                    if let Some(rest) = line.strip_prefix("step ") {
+                        if let Some((n, caption)) = rest.split_once(": ") {
+                            let caption = caption.split(" (").next().unwrap_or(caption);
+                            progress(format!("{n}\t{caption}"));
+                            continue;
+                        }
+                    }
+                    if !line.trim().is_empty() {
+                        last_err = line;
+                    }
+                }
+            }
+            let status = child.wait().map_err(|e| e.to_string())?;
+            let answer = reader.join().unwrap_or_default().trim().to_string();
+            return if status.success() && !answer.is_empty() {
                 Ok(answer)
+            } else if last_err.is_empty() {
+                Err("OpenHUD AI didn't answer.".into())
             } else {
-                Err(String::from_utf8_lossy(&out.stderr)
-                    .lines()
-                    .rev()
-                    .find(|l| !l.trim().is_empty() && !l.starts_with("step "))
-                    .unwrap_or("OpenHUD AI didn't answer.")
-                    .to_string())
+                Err(last_err)
             };
         } else if let Some(("claude", claude)) = picked.clone() {
             let mut c = hidden(claude);
@@ -556,6 +598,24 @@ mod agent {
                 .unwrap_or("The agent didn't answer.")
                 .to_string())
         }
+    }
+}
+
+/// What the menu bar shows beside the icon: a timer's time left, a stopwatch's time, or
+/// nothing at all.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn menu_bar_time(c: &Clock) -> String {
+    let secs = match (c.kind.as_str(), c.planned) {
+        ("timer", Some(p)) => (p - c.elapsed()).max(0.0).ceil() as u64,
+        ("stopwatch", _) => c.elapsed().floor() as u64,
+        _ => return String::new(),
+    };
+    let (h, m, s) = (secs / 3600, secs % 3600 / 60, secs % 60);
+    let t = if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m}:{s:02}") };
+    if c.paused_at.is_some() {
+        format!("{t} paused")
+    } else {
+        t
     }
 }
 
@@ -720,7 +780,55 @@ fn main() {
                     }
                 });
             }
-            tray.build(app)?;
+            let _tray = tray.build(app)?;
+
+            // macOS: the island appears only while your AI works or teaches (and a moment
+            // after), and a running timer or stopwatch shows beside the menu-bar icon.
+            #[cfg(target_os = "macos")]
+            {
+                if let Some(w) = app.get_webview_window("island") {
+                    let _ = w.hide();
+                }
+                let handle = app.handle().clone();
+                let tray = _tray.clone();
+                std::thread::spawn(move || {
+                    let (mut shown, mut title) = (false, String::new());
+                    loop {
+                        std::thread::sleep(std::time::Duration::from_millis(400));
+                        let st = handle.state::<App>();
+                        let want = st
+                            .request
+                            .lock()
+                            .unwrap()
+                            .as_ref()
+                            // only agent requests run; timers answer at once
+                            .is_some_and(|r| r.status == "running" || (r.ended > 0.0 && now() - r.ended < 4.0));
+                        if want != shown {
+                            if let Some(w) = handle.get_webview_window("island") {
+                                if want {
+                                    place(&handle, "island", 8.0);
+                                    let _ = w.show();
+                                } else {
+                                    let _ = w.hide();
+                                }
+                            }
+                            shown = want;
+                        }
+                        let t = {
+                            let mut c = st.clock.lock().unwrap();
+                            if c.kind == "timer" && c.paused_at.is_none() && c.planned.is_some_and(|p| c.elapsed() >= p) {
+                                st.tracker.lock().unwrap().finish("completed");
+                                *c = Clock::default();
+                            }
+                            menu_bar_time(&c)
+                        };
+                        if t != title {
+                            let _ = tray.set_title(if t.is_empty() { None } else { Some(t.as_str()) });
+                            title = t;
+                        }
+                    }
+                });
+            }
 
             // macOS 26+: Liquid Glass behind the bar and the island; older macOS: frosted
             // glass (NSVisualEffectView). The windows read which one with `glass_kind`.

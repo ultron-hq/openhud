@@ -1,123 +1,122 @@
 /* OpenHUD's windows: the island, the prompt bar, the welcome window.
-   <html data-os> (from os.js) picks each OS's fonts, corner radii and surfaces:
-   macOS frosted glass (the window itself is an NSVisualEffectView), Windows 11's 8px
-   corners and Segoe UI Variable, Linux's desktop font. */
+   Direction: a cockpit HUD at night. Graphite glass and quiet type; the brand orange appears
+   only where something is being targeted (the mark while working, the selected item, the
+   on-screen box). The signature is the HUD target brackets on the selected item.
+   <html data-os> (from os.js) follows each OS: macOS system font and glass, Windows 11's
+   Segoe UI Variable and 8px corners, Linux's desktop font. */
 :root {
-  --ink: #0b0d14; --card: #14100f; --raised: #1f1a18; --text: #f3eee9; --text-2: #b4aaa3; --muted: #857b75;
-  --ember: #ff7a2f; --amber: #ffcd8c; --ok: #5fd68f; --err: #ff9b8a; --line: rgba(255, 255, 255, 0.09); --line-2: rgba(255, 255, 255, 0.16);
-  --brand: linear-gradient(100deg, #ff4a3a, #ff7a2f 55%, #ffb056);
-  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  /* graphite ramp: neutral, a hair cool */
+  --bg: #1b1c1f; --surface: #232428; --raised: #2c2d32; --sunk: #16171a;
+  --text: #f2f2f4; --text-2: #a8a9b0; --muted: #74757c;
+  --line: rgba(255, 255, 255, 0.08); --line-2: rgba(255, 255, 255, 0.14);
+  /* one accent, for targeting; semantic colors toned into the palette */
+  --accent: #ff7a2f; --accent-soft: rgba(255, 122, 47, 0.14); --ok: #5cc98a; --err: #f08a7c;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
   --sans: system-ui, -apple-system, "Segoe UI", Inter, sans-serif;
-  --r: 12px; --r-sm: 8px; --surface: rgba(16, 12, 11, 0.97); --bar-margin: 6px;
+  --r: 12px; --r-sm: 8px; --surface-glass: rgba(27, 28, 31, 0.96); --bar-margin: 6px;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
 }
 :root[data-os="macos"] {
   --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
   --mono: "SF Mono", ui-monospace, Menlo, monospace;
-  --r: 16px; --r-sm: 9px; --surface: rgba(16, 11, 10, 0.8); --bar-margin: 0px;
-  --text-2: #cbc2bb; --muted: #a0968f;
+  --r: 16px; --r-sm: 8px; --surface-glass: rgba(24, 25, 28, 0.72); --bar-margin: 0px;
 }
 :root[data-os="windows"] {
   --sans: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
-  --r: 8px; --r-sm: 4px; --surface: rgba(22, 17, 16, 0.98);
+  --r: 8px; --r-sm: 4px; --surface-glass: rgba(32, 32, 34, 0.98);
 }
 :root[data-os="linux"] {
   --sans: Inter, Cantarell, Ubuntu, "Noto Sans", system-ui, sans-serif;
   --mono: "JetBrains Mono", "Ubuntu Mono", "DejaVu Sans Mono", monospace;
   --r: 12px; --r-sm: 6px;
 }
+/* macOS 26 Liquid Glass brings its own depth and contrast: let more of it through */
+:root[data-glass="liquid"] { --surface-glass: rgba(20, 21, 24, 0.38); }
+
 * { box-sizing: border-box; margin: 0; }
 html, body { background: transparent; color: var(--text); font-family: var(--sans); -webkit-font-smoothing: antialiased; overflow: hidden; user-select: none; }
-kbd { font: 500 11px/1 var(--mono); color: var(--text-2); border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 5px; padding: 3px 6px; background: rgba(255, 255, 255, 0.04); }
+kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; font: 500 11px/1 var(--sans); color: var(--text-2);
+  border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 5px; background: rgba(255, 255, 255, 0.04); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
-/* the reticle mark (bar and island) */
-.mark { width: 26px; height: 26px; flex: none; overflow: visible; }
-.mark .mk-arcs path { fill: none; stroke: var(--ember); stroke-width: 5; stroke-linecap: round; }
-.mark .mk-ticks { stroke: var(--amber); stroke-width: 4; stroke-linecap: round; }
-.mark .mk-ring { fill: none; stroke: var(--ember); stroke-width: 3; stroke-dasharray: 5 2.4; opacity: 0.85; }
-.mark .mk-core { fill: #fff4e6; }
+/* the reticle mark: the brand, the one orange thing at rest */
+.mark { width: 24px; height: 24px; flex: none; overflow: visible; }
+.mark .mk-arcs path { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: round; }
+.mark .mk-ticks { stroke: var(--text-2); stroke-width: 4; stroke-linecap: round; }
+.mark .mk-ring { fill: none; stroke: var(--accent); stroke-width: 3; stroke-dasharray: 5 2.4; opacity: 0.8; }
+.mark .mk-core { fill: var(--text); }
+/* working is live, so the mark turns; nothing else moves */
 .busy .mark .mk-arcs, .working .mark .mk-arcs { animation: spin 1.6s linear infinite; transform-origin: 0 0; }
 .busy .mark .mk-ring, .working .mark .mk-ring { animation: spin 3s linear infinite reverse; transform-origin: 0 0; }
-.busy .mark .mk-core, .working .mark .mk-core { animation: pulse 1s ease-in-out infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-@keyframes pulse { 50% { fill: var(--ember); } }
 
 /* ── island ── */
-.island { position: relative; height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 14px 0 8px; border-radius: 26px;
-  background: var(--surface); border: 1px solid var(--line); cursor: pointer; transition: border-color 0.25s, box-shadow 0.25s; }
-:root[data-os="macos"] .island { border-color: rgba(255, 255, 255, 0.12); }
-.island:hover { border-color: rgba(255, 122, 47, 0.5); }
-.island.working { border-color: rgba(255, 122, 47, 0.7); box-shadow: inset 0 0 18px rgba(255, 122, 47, 0.25); }
-.island.answered { border-color: rgba(95, 214, 143, 0.7); }
-.dial { position: relative; width: 38px; height: 38px; flex: none; display: grid; place-items: center; }
-.dial .mark { width: 24px; height: 24px; }
-.dial svg.ring { position: absolute; inset: 0; width: 38px; height: 38px; transform: rotate(-90deg); }
+.island { position: relative; height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 16px 0 8px; border-radius: 26px;
+  background: var(--surface-glass); border: 1px solid var(--line-2); cursor: pointer; transition: border-color 0.2s var(--ease); }
+.island:hover { border-color: rgba(255, 255, 255, 0.24); }
+.dial { position: relative; width: 36px; height: 36px; flex: none; display: grid; place-items: center; }
+.dial svg.ring { position: absolute; inset: 0; width: 36px; height: 36px; transform: rotate(-90deg); }
 .ring .track { fill: none; stroke: rgba(255, 255, 255, 0.08); stroke-width: 2.5; }
-.ring .fill { fill: none; stroke: var(--ember); stroke-width: 2.5; stroke-linecap: round; transition: stroke-dashoffset 0.5s linear; }
+.ring .fill { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; transition: stroke-dashoffset 0.5s linear; }
 .island:not(.timing) .ring .fill { stroke-dashoffset: 107 !important; }
+/* the clock (Windows and Linux) */
 .flip { display: flex; align-items: center; gap: 3px; }
 .flip b { display: grid; place-items: center; width: 22px; height: 32px; border-radius: 5px; background: var(--raised);
-  font: 600 20px/1 var(--mono); position: relative; box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.5); }
+  font: 500 20px/1 var(--mono); font-variant-numeric: tabular-nums; position: relative; }
 :root[data-os="windows"] .flip b { border-radius: 3px; }
-.flip b::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0, 0, 0, 0.55); }
-.flip i { font: 600 18px/1 var(--mono); color: var(--muted); font-style: normal; padding: 0 1px; }
-.meta { display: grid; gap: 3px; min-width: 0; }
-.meta span { font: 600 11px/1 var(--mono); color: var(--ember); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 72px; }
-.answered .meta span { color: var(--ok); }
-.meta small { font: 400 10.5px/1 var(--sans); color: var(--muted); white-space: nowrap; }
+.flip b::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0, 0, 0, 0.5); }
+.flip i { font: 500 18px/1 var(--mono); color: var(--muted); font-style: normal; padding: 0 1px; }
+.meta { display: grid; gap: 4px; min-width: 0; }
+.meta span { font: 500 12px/1 var(--sans); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 76px; }
+.meta small { font: 400 11px/1 var(--sans); color: var(--text-2); white-space: nowrap; }
 .island.paused .flip b { color: var(--muted); }
+/* the status (macOS): the island only appears while your AI works or teaches */
+.status { display: none; min-width: 0; flex: 1; }
+.status b { display: block; font: 500 13px/16px var(--sans); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status small { display: block; font: 400 11px/14px var(--sans); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.island.answered .status small { color: var(--ok); }
+:root[data-os="macos"] .flip, :root[data-os="macos"] .meta { display: none; }
+:root[data-os="macos"] .status { display: block; }
 
 /* ── prompt bar ── */
-.bar { position: relative; margin: var(--bar-margin); border-radius: var(--r); background: var(--surface);
-  border: 1px solid rgba(255, 122, 47, 0.38); overflow: hidden; }
+.bar { position: relative; margin: var(--bar-margin); border-radius: var(--r); background: var(--surface-glass);
+  border: 1px solid var(--line-2); overflow: hidden; }
 :root:not([data-os="macos"]) .bar { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4); }
-:root[data-os="macos"] .bar { border-color: rgba(255, 255, 255, 0.14); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
-.scan { position: absolute; left: 0; right: 0; top: 0; height: 2px; overflow: hidden; opacity: 0; transition: opacity 0.3s; }
-.busy .scan { opacity: 1; }
-.scan::before { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; background: linear-gradient(90deg, transparent, var(--ember), var(--amber), transparent);
-  animation: scan 1.1s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
-@keyframes scan { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
-.row { display: flex; align-items: center; gap: 12px; height: 62px; padding: 0 16px 0 18px; }
-.row input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--text); font: 400 19px/1 var(--sans); caret-color: var(--ember); }
+:root[data-os="macos"] .bar { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+.row { display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 16px; }
+.row input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--text); font: 400 20px/1 var(--sans); caret-color: var(--accent); }
 :root[data-os="windows"] .row input { font-size: 18px; }
 .row input::placeholder { color: var(--muted); }
 
-.chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 18px 14px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 16px 52px; }
 .chips[hidden] { display: none; }
-.chip { display: inline-flex; align-items: center; gap: 7px; padding: 7px 11px; border-radius: 999px; border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.03); color: var(--text-2); font: 500 12.5px/1 var(--sans); cursor: pointer; transition: all 0.15s; }
-:root[data-os="windows"] .chip { border-radius: var(--r-sm); }
-.chip:hover, .chip:focus-visible { outline: 0; border-color: rgba(255, 122, 47, 0.55); color: var(--text); background: rgba(255, 122, 47, 0.08); }
-.chip b { color: var(--ember); font-weight: 600; }
+.chip { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04); color: var(--text-2); font: 400 13px/1 var(--sans); cursor: pointer;
+  transition: background-color 0.15s var(--ease), color 0.15s var(--ease); }
+.chip:hover, .chip:focus-visible { outline: 0; color: var(--text); background: rgba(255, 255, 255, 0.08); }
+.chip:focus-visible { box-shadow: 0 0 0 2px var(--line-2); }
 
-.req { border-top: 1px solid var(--line); }
+.req { border-top: 1px solid var(--line); padding: 12px 16px 16px 52px; display: grid; gap: 4px; }
 .req[hidden], .req-foot[hidden] { display: none; }
-.you { padding: 12px 18px 0; color: var(--muted); font-size: 13px; line-height: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.you::before { content: "› "; color: var(--ember); }
-.answer { padding: 6px 18px 14px; font-size: 15px; line-height: 23px; color: var(--text);
-  max-height: 300px; overflow-y: auto; white-space: pre-wrap; user-select: text; }
+.you { color: var(--muted); font-size: 13px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.answer { font-size: 15px; line-height: 22px; color: var(--text); max-height: 300px; overflow-y: auto; white-space: pre-wrap; user-select: text; }
 .answer:empty { display: none; }
 .answer.thinking { color: var(--text-2); }
-.answer.thinking::after { content: "…"; animation: dots 1s steps(3, end) infinite; display: inline-block; width: 1em; overflow: hidden; vertical-align: bottom; }
-@keyframes dots { from { width: 0; } to { width: 1em; } }
 .answer.err { color: var(--err); }
-.answer.muted { color: var(--muted); font-style: italic; }
-.answer.ok::before { content: "✓ "; color: var(--ok); font-weight: 700; }
-.req-foot { display: flex; align-items: center; justify-content: flex-end; padding: 0 14px 12px; }
-.req-foot button { display: inline-flex; align-items: center; gap: 8px; background: none; color: var(--text-2);
-  border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px 10px; font: 500 12.5px/1 var(--sans); cursor: pointer; }
-.req-foot button:hover { border-color: rgba(255, 122, 47, 0.6); color: var(--text); }
+.answer.muted { color: var(--muted); }
+.step { display: flex; align-items: baseline; gap: 8px; }
+.step em { font: 500 12px/22px var(--mono); font-style: normal; font-variant-numeric: tabular-nums; color: var(--accent); flex: none; }
+.req-foot { display: flex; justify-content: flex-end; padding-top: 8px; }
+.req-foot button { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px 0 12px; background: none; color: var(--text-2);
+  border: 1px solid var(--line); border-radius: var(--r-sm); font: 400 13px/1 var(--sans); cursor: pointer; transition: color 0.15s var(--ease), background-color 0.15s var(--ease); }
+.req-foot button:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
 
-.foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 16px; border-top: 1px solid var(--line);
-  background: rgba(0, 0, 0, 0.18); color: var(--muted); font-size: 11.5px; }
-.foot .via { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
-.foot .via i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px rgba(95, 214, 143, 0.6); }
-.foot .via.none i { background: var(--muted); box-shadow: none; }
-.foot .keys { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.foot .keys kbd { font-size: 10.5px; padding: 2px 5px; }
-.foot .keys span { margin-right: 6px; }
-
-/* macOS 26 Liquid Glass: let the glass show through more; it brings its own contrast */
-:root[data-glass="liquid"] { --surface: rgba(14, 10, 9, 0.42); }
-:root[data-glass="liquid"] .bar, :root[data-glass="liquid"] .island { border-color: rgba(255, 255, 255, 0.18); }
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 36px; padding: 0 16px; border-top: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.16); color: var(--muted); font-size: 12px; }
+.foot .via { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.foot .via i { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+.foot .via.none i { background: var(--muted); }
+.foot .keys { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.foot .keys span { margin-right: 8px; }
+.foot .keys span:last-child { margin-right: 0; }

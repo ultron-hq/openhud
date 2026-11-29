@@ -49,9 +49,9 @@
       {
         "label": "welcome",
         "url": "welcome.html",
-        "title": "Welcome to OpenHUD",
+        "title": "Set up OpenHUD",
         "width": 580,
-        "height": 640,
+        "height": 680,
         "resizable": true,
         "visible": false,
         "center": true,

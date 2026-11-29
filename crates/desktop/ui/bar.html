@@ -3,7 +3,6 @@
 <script src="os.js"></script></head>
 <body>
 <div class="bar" id="bar">
-  <div class="scan" aria-hidden="true"></div>
   <form class="row" id="form" autocomplete="off">
     <svg class="mark" viewBox="-32 -32 64 64" aria-hidden="true">
       <g class="mk-arcs"><path d="M-17.6 -8.8A20 20 0 0 1 -8.8 -17.6"/><path d="M8.8 -17.6A20 20 0 0 1 17.6 -8.8"/><path d="M17.6 8.8A20 20 0 0 1 8.8 17.6"/><path d="M-8.8 17.6A20 20 0 0 1 -17.6 8.8"/></g>
@@ -36,10 +35,11 @@ let lastPrompt = "", agent = "", tick = null;
 // Suggestions for an empty bar: tap to run, or to start typing.
 const TIMERS = [["Start a 25 minute timer", "start a 25 minute timer"], ["Stopwatch", "start a stopwatch"]];
 const AGENT = [["Teach me how to…", "teach me how to "], ["What's on my screen?", "what's on my screen?"]];
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 function drawChips() {
   const list = [...TIMERS, ...(agent ? AGENT : [])];
   chips.innerHTML = list.map(([label], i) =>
-    `<button type="button" class="chip" role="listitem" data-i="${i}">${i < TIMERS.length ? "<b>◷</b>" : "<b>◎</b>"}${label}</button>`).join("");
+    `<button type="button" class="chip" role="listitem" data-i="${i}">${label}</button>`).join("");
   chips.querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => {
     const text = list[+c.dataset.i][1];
     q.value = text;
@@ -56,7 +56,7 @@ function drawKeys() {
 }
 async function drawVia() {
   try { agent = await invoke("agent_name"); } catch { agent = ""; }
-  $("via-text").textContent = agent ? `${agent} answers the rest` : "Timers only · connect an AI app in Set up";
+  $("via-text").textContent = agent ? `${agent} answers` : "Timers only. Pick an AI in Set up";
   $("via").classList.toggle("none", !agent);
   drawChips();
 }
@@ -77,9 +77,15 @@ function render(r) {
   bar.classList.toggle("busy", running);
   answer.className = "answer" + (running ? " thinking" : "") + (r.status === "error" ? " err" : "") +
     (r.status === "cancelled" ? " muted" : "") + (r.status === "done" ? " ok" : "");
-  if (running) {
+  if (running && r.step) {
+    // a lesson: the step the person is on, as the island shows it
+    const [n, caption] = r.step.split("\t");
+    answer.className = "answer";
+    answer.innerHTML = `<div class="step"><em>Step ${esc(n)}</em><span>${esc(caption || "")}</span></div>`;
+  } else if (running) {
     const t0 = Date.now();
-    const show = () => (answer.textContent = `Working on it · ${Math.round((Date.now() - t0) / 1000)}s`);
+    const who = agent || "OpenHUD";
+    const show = () => (answer.textContent = `${who} is working · ${Math.round((Date.now() - t0) / 1000)}s`);
     show(); tick = setInterval(show, 1000);
   } else {
     answer.textContent = r.output;

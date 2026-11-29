@@ -1,232 +1,252 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="app.css"><title>Welcome to OpenHUD</title>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="app.css"><title>Set up OpenHUD</title>
 <script src="os.js"></script>
 <style>
-  html, body { background: var(--ink); overflow-y: auto; user-select: text; }
-  main { padding: 34px 34px 28px; display: grid; gap: 22px; }
-  header { display: flex; gap: 14px; align-items: center; }
-  header img { width: 46px; height: 46px; }
-  h1 { font: 700 24px/1.15 var(--sans); letter-spacing: -0.02em; }
-  header p { color: var(--text-2); font-size: 14px; margin-top: 4px; }
-  ol { list-style: none; padding: 0; display: grid; gap: 12px; }
-  ol > li { display: grid; grid-template-columns: 28px 1fr; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
-  ol > li.done { border-color: rgba(95, 214, 143, 0.35); }
-  .n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 600 13px/1 var(--mono); background: var(--raised); color: var(--ember); }
-  ol > li.done .n { background: rgba(95, 214, 143, 0.18); color: var(--ok); }
-  h2 { font: 600 15px/1.3 var(--sans); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  h3 { font: 600 13px/1.3 var(--sans); color: var(--text); margin-top: 14px; }
-  li p { color: var(--text-2); font-size: 13.5px; line-height: 20px; margin-top: 4px; }
-  .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
-  button { font: 600 13px/1 var(--sans); padding: 9px 14px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--raised); color: var(--text); cursor: pointer; white-space: nowrap; }
-  button:hover { border-color: rgba(255, 122, 47, 0.5); }
-  button:disabled { opacity: 0.45; cursor: default; }
-  button.primary { background: var(--brand); color: #1c0805; border: 0; }
-  button.ghost { background: none; }
-  kbd { font: 600 12px/1 var(--mono); padding: 4px 7px; border-radius: 6px; background: var(--raised); border: 1px solid var(--line-2); color: var(--text); }
-  label { display: flex; gap: 8px; align-items: center; font-size: 13.5px; color: var(--text-2); margin-top: 8px; cursor: pointer; }
-  footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-  footer span { color: var(--muted); font-size: 12.5px; }
-  footer button { flex: none; }
+  html, body { height: 100%; background: var(--bg); user-select: text; }
+  body { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+  main { min-height: 0; display: grid; }
   [hidden] { display: none !important; }
-  .tip { font-size: 12.5px !important; color: var(--muted) !important; }
-  .msg { font-size: 12.5px; margin-top: 8px; color: var(--text-2); white-space: pre-wrap; }
+
+  /* one decision per page */
+  .page { min-height: 0; padding: 48px 40px 24px; display: grid; align-content: start; gap: 24px; overflow-y: auto; }
+  :root[data-os="macos"] .page { padding-top: 56px; }
+  .head { display: grid; gap: 8px; }
+  h1 { font: 600 22px/28px var(--sans); }
+  .head p { color: var(--text-2); font-size: 14px; line-height: 20px; max-width: 30rem; }
+  .note { color: var(--muted); font-size: 12px; line-height: 18px; }
+  .msg { font-size: 12px; line-height: 18px; color: var(--text-2); white-space: pre-wrap; }
   .msg:empty { display: none; }
   .msg.ok { color: var(--ok); } .msg.err { color: var(--err); }
 
-  /* status pills */
-  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; font: 600 11.5px/1.3 var(--sans); white-space: nowrap; }
-  .pill.ok { background: rgba(95, 214, 143, 0.14); color: var(--ok); }
-  .pill.need { background: rgba(255, 176, 86, 0.14); color: #ffb056; }
-  .pill.off { background: rgba(255, 255, 255, 0.06); color: var(--muted); }
+  /* footer: where you are, and the way forward */
+  .nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 64px; padding: 0 24px; border-top: 1px solid var(--line); }
+  .count { font: 400 12px/1 var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .nav div { display: flex; gap: 8px; }
 
-  /* the shortcut picker */
-  .keys { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  .key { display: inline-flex; align-items: center; gap: 4px; padding: 7px 10px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--ink); cursor: pointer; font: 600 12.5px/1 var(--mono); color: var(--text-2); }
-  .key:hover { border-color: rgba(255, 122, 47, 0.5); color: var(--text); }
-  .key[aria-pressed="true"] { border-color: var(--ember); color: var(--text); background: rgba(255, 122, 47, 0.1); box-shadow: 0 0 0 1px var(--ember) inset; }
-  .key.rec { border-style: dashed; }
-  .key.rec.listening { border-color: var(--ember); color: var(--amber); animation: blink 1s steps(2) infinite; }
-  @keyframes blink { 50% { border-color: transparent; } }
+  button { font: 500 13px/1 var(--sans); height: 32px; padding: 0 16px; border-radius: var(--r-sm); border: 1px solid var(--line-2); background: var(--raised); color: var(--text);
+    cursor: pointer; white-space: nowrap; transition: background-color 0.15s var(--ease), color 0.15s var(--ease); }
+  button:hover { background: #35363c; }
+  button:active { transform: scale(0.98); }
+  button:disabled { opacity: 0.4; cursor: default; transform: none; }
+  button:focus-visible, .opt:focus-within, .key:focus-visible { outline: 2px solid var(--line-2); outline-offset: 2px; }
+  button.primary { background: var(--text); color: #16171a; border-color: transparent; }
+  button.primary:hover { background: #ffffff; }
+  button.quiet { background: none; border-color: transparent; color: var(--text-2); }
+  button.quiet:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
 
-  /* the agent list and the permission rows */
-  .rows { display: grid; gap: 6px; margin-top: 10px; }
-  .row-item { display: grid; grid-template-columns: 18px 1fr auto; gap: 10px; align-items: center; padding: 9px 12px; margin: 0; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--ink); font-size: 13.5px; color: var(--text); }
-  .row-item.missing { opacity: 0.55; }
-  .row-item input { accent-color: var(--ember); width: 15px; height: 15px; margin: 0; }
-  .perm { grid-template-columns: 1fr auto; padding: 12px; }
-  .perm b { display: flex; align-items: center; gap: 8px; font-weight: 600; }
-  .perm small { display: block; color: var(--muted); font-size: 12px; margin-top: 3px; }
-  .perm .acts { margin-top: 0; justify-content: flex-end; flex-wrap: nowrap; }
-  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; margin-top: 8px; }
-  .seg button { border: 0; border-radius: 0; background: var(--ink); color: var(--text-2); font-weight: 500; }
-  .seg button + button { border-left: 1px solid var(--line); }
-  .seg button[aria-pressed="true"] { background: rgba(255, 122, 47, 0.14); color: var(--text); }
+  /* the signature: HUD target brackets on the selected item */
+  .target { --c: var(--accent); --l: 10px; --w: 1.5px;
+    background:
+      linear-gradient(var(--c), var(--c)) top left / var(--l) var(--w), linear-gradient(var(--c), var(--c)) top left / var(--w) var(--l),
+      linear-gradient(var(--c), var(--c)) top right / var(--l) var(--w), linear-gradient(var(--c), var(--c)) top right / var(--w) var(--l),
+      linear-gradient(var(--c), var(--c)) bottom left / var(--l) var(--w), linear-gradient(var(--c), var(--c)) bottom left / var(--w) var(--l),
+      linear-gradient(var(--c), var(--c)) bottom right / var(--l) var(--w), linear-gradient(var(--c), var(--c)) bottom right / var(--w) var(--l);
+    background-repeat: no-repeat; }
+
+  /* the moment: a box locking onto a button, the way OpenHUD shows you where to click */
+  .demo { position: relative; height: 188px; border-radius: 12px; background: var(--sunk); border: 1px solid var(--line); overflow: hidden; }
+  .demo .win { position: absolute; inset: 20px 24px 0; border-radius: 8px 8px 0 0; background: #f4f4f2; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
+  .demo .bar-top { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-bottom: 1px solid #e2e2df; }
+  .demo .bar-top i { width: 8px; height: 8px; border-radius: 50%; background: #d4d4d0; }
+  .demo .tools { display: flex; gap: 8px; padding: 12px; }
+  .demo .tools span { height: 28px; padding: 0 12px; border-radius: 6px; background: #e9e9e6; color: #4a4a48; font: 500 12px/28px var(--sans); }
+  .demo .chart { position: absolute; left: 12px; right: 12px; bottom: 0; height: 72px; }
+  .demo .lock { position: absolute; border-radius: 4px; --c: var(--accent); --l: 12px; --w: 2px; animation: lock 1.1s var(--ease) 0.3s both; }
+  .demo .cap { position: absolute; padding: 6px 8px; border-radius: 6px; background: #16171a; color: #f2f2f4; font: 500 12px/1 var(--sans);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3); animation: cap 0.3s var(--ease) 1.3s both; }
+  @keyframes lock { from { opacity: 0; transform: scale(1.6); } 60% { opacity: 1; } to { opacity: 1; transform: scale(1); } }
+  @keyframes cap { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .points { display: grid; gap: 12px; }
+  .points div { display: grid; grid-template-columns: 56px 1fr; gap: 16px; font-size: 13px; line-height: 20px; }
+  .points b { font-weight: 500; }
+  .points span { color: var(--text-2); }
+
+  /* choices: who answers, the shortcut */
+  .opts { display: grid; gap: 8px; }
+  .opt { display: grid; align-items: center; gap: 16px; min-height: 56px; padding: 8px 16px; border-radius: var(--r-sm);
+    border: 1px solid var(--line); background-color: var(--surface); cursor: pointer; transition: background-color 0.15s var(--ease); }
+  .opt:hover { background-color: #292a2f; }
+  .opt input { position: absolute; opacity: 0; pointer-events: none; }
+  .opt b { display: block; font: 500 14px/20px var(--sans); }
+  .opt small { display: block; color: var(--text-2); font-size: 12px; line-height: 18px; }
+  .opt em { font-style: normal; color: var(--muted); font-size: 12px; }
+  .opt.on { border-color: transparent; background-color: var(--raised); }
+
+  .group { display: grid; gap: 8px; }
+  .group h2 { font: 500 13px/20px var(--sans); color: var(--text-2); }
+  .checks { display: grid; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+  .check { display: grid; grid-template-columns: 16px 1fr auto; gap: 12px; align-items: center; height: 40px; padding: 0 16px; font-size: 13px; cursor: pointer; }
+  .check + .check { border-top: 1px solid var(--line); }
+  .check input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+  .check em { font-style: normal; color: var(--muted); font-size: 12px; }
+  .check em.ok { color: var(--ok); }
+  .row-acts { display: flex; align-items: center; gap: 8px; }
+
+  .keys { display: flex; flex-wrap: wrap; gap: 8px; }
+  .key { height: 40px; padding: 0 16px; border-radius: var(--r-sm); border: 1px solid var(--line); background-color: var(--surface); color: var(--text-2);
+    font: 500 14px/1 var(--sans); cursor: pointer; transition: background-color 0.15s var(--ease); }
+  .key:hover { background-color: #292a2f; color: var(--text); }
+  .key[aria-pressed="true"] { border-color: transparent; background-color: var(--raised); color: var(--text); }
+  .key.rec { border-color: transparent; background-color: transparent; color: var(--text-2); }
+  .key.rec.listening { color: var(--text); }
+  label.line { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--text-2); cursor: pointer; }
+  label.line input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+
+  /* permissions (macOS) */
+  .perms { display: grid; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+  .perm { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; padding: 12px 16px; }
+  .perm + .perm { border-top: 1px solid var(--line); }
+  .perm b { display: block; font: 500 14px/20px var(--sans); }
+  .perm small { display: block; color: var(--text-2); font-size: 12px; line-height: 18px; }
+  .perm .state { font-size: 12px; color: var(--ok); }
+  .guide { display: grid; gap: 8px; padding: 16px; border-radius: var(--r-sm); background: var(--sunk); border: 1px solid var(--line); font-size: 13px; line-height: 20px; color: var(--text-2); }
+  .guide ol { padding-left: 20px; display: grid; gap: 4px; }
+  .guide b { color: var(--text); font-weight: 500; }
+  .tray { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--raised); border: 1px solid var(--line-2); font: 500 11px/1 var(--sans); color: var(--text); }
 
   /* macOS: the title bar is see-through, with the traffic lights over the content */
-  .drag { position: fixed; left: 0; right: 0; top: 0; height: 38px; z-index: 10; }
+  .drag { position: fixed; left: 0; right: 0; top: 0; height: 40px; z-index: 10; }
   :root:not([data-os="macos"]) .drag { display: none; }
-  :root[data-os="macos"] main { padding-top: 50px; }
-  li.warn { border-color: rgba(255, 176, 86, 0.45); background: rgba(255, 122, 47, 0.07); }
-  li.warn .n { color: #ffb056; }
-  /* the drag-into-the-list guide (macOS 26 often won't add a new app to the list by itself) */
-  .guide { margin-top: 12px; padding: 14px; border-radius: var(--r-sm); border: 1px dashed rgba(255, 176, 86, 0.45); background: rgba(255, 122, 47, 0.05); }
-  .guide-art { position: relative; display: flex; justify-content: space-between; align-items: center; height: 86px; margin-bottom: 10px; }
-  .ga-finder, .ga-list { display: grid; gap: 4px; justify-items: center; width: 42%; height: 80px; padding: 8px; border-radius: 8px; background: var(--ink); border: 1px solid var(--line); font-size: 10.5px; color: var(--muted); }
-  .ga-finder img { width: 30px; height: 30px; } .ga-finder em { font-style: normal; color: var(--text-2); }
-  .ga-list { justify-items: stretch; align-content: start; }
-  .ga-list span { text-align: center; }
-  .ga-list i { height: 10px; border-radius: 3px; background: var(--raised); }
-  .ga-slot { outline: 1px dashed rgba(255, 176, 86, 0.6); animation: slot 2.6s ease-in-out infinite; }
-  .ga-drag { position: absolute; width: 28px; height: 28px; left: 18%; top: 34px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.6)); animation: drag 2.6s ease-in-out infinite; }
-  @keyframes drag { 0%, 12% { transform: translate(0, 0); opacity: 0; } 20% { opacity: 1; } 70% { transform: translate(calc(min(42vw, 230px)), 8px); opacity: 1; } 85%, 100% { transform: translate(calc(min(42vw, 230px)), 8px); opacity: 0; } }
-  @keyframes slot { 0%, 65% { background: var(--raised); } 75%, 100% { background: rgba(95, 214, 143, 0.4); } }
-  .guide-steps { list-style: decimal; padding-left: 18px; display: grid; gap: 4px; }
-  .guide-steps li { display: list-item; padding: 0; border: 0; background: none; font-size: 13px; color: var(--text-2); }
-  .tray { display: inline-flex; padding: 2px 7px; border-radius: 5px; background: var(--raised); border: 1px solid var(--line); font: 600 12px/1.4 var(--mono); }
 </style></head>
-<body><div class="drag" data-tauri-drag-region></div><main>
-  <header><img src="logo.png" alt=""><div><h1>Welcome to OpenHUD</h1><p>A few choices and your AI can use this computer, or teach you how.</p></div></header>
-  <ol>
-    <li id="s-move" hidden><span class="n">1</span><div>
-      <h2>Move OpenHUD to Applications</h2>
-      <p>You're running it from the download. OpenHUD needs to live in Applications so it keeps working and macOS remembers its permissions.</p>
-      <div class="acts"><button class="primary" id="move">Move to Applications</button></div>
-      <p class="msg" id="move-out"></p>
-    </div></li>
+<body><div class="drag" data-tauri-drag-region></div>
 
-    <li id="s-key"><span class="n">·</span><div>
-      <h2>Your shortcut <kbd id="key">Ctrl+Space</kbd></h2>
-      <p>Press it anywhere to ask OpenHUD (or click the clock at the top of your screen). Pick one, or record your own.</p>
-      <div class="keys" id="keys" role="group" aria-label="Shortcut"></div>
-      <p class="msg" id="key-msg"></p>
-    </div></li>
+<main id="pages">
+  <!-- macOS, run from the download -->
+  <section class="page" data-page="move" hidden>
+    <div class="head"><h1>Move OpenHUD to Applications</h1>
+      <p>It's running from the download. In Applications it keeps working after updates, and macOS remembers what you allow it to do.</p></div>
+    <div class="row-acts"><button class="primary" id="move">Move to Applications</button></div>
+    <p class="msg" id="move-out"></p>
+  </section>
 
-    <li id="s-agents"><span class="n">·</span><div>
-      <h2>Connect your AI <span class="pill off" id="agents-count">checking…</span></h2>
-      <p>Pick the apps that may see your screen and use the mouse and keyboard through OpenHUD. Claude Code and Codex also get the Teach and Post skills.</p>
-      <div class="rows" id="agents"></div>
-      <div class="acts"><button class="primary" id="connect" disabled>Connect selected</button><button class="ghost" id="refresh">Check again</button></div>
+  <section class="page" data-page="hello">
+    <div class="demo" aria-hidden="true">
+      <div class="win">
+        <div class="bar-top"><i></i><i></i><i></i></div>
+        <div class="tools"><span>AAPL</span><span>1D</span><span id="d-target">Indicators</span><span>Alerts</span></div>
+        <svg class="chart" viewBox="0 0 400 72" preserveAspectRatio="none"><polyline fill="none" stroke="#9a9a96" stroke-width="1.5" points="0,60 30,52 60,56 90,40 120,44 150,30 180,36 210,22 240,28 270,16 300,24 330,12 360,18 400,6"/></svg>
+      </div>
+      <div class="lock target" id="d-lock"></div>
+      <div class="cap" id="d-cap">Click Indicators</div>
+    </div>
+    <div class="head"><h1>Your AI can see your screen, and show you where to click</h1>
+      <p>Ask in plain words. OpenHUD points at each button with a box like this one while you click, or your AI does it for you.</p></div>
+    <div class="points">
+      <div><b>Teach</b><span>Learn any app one step at a time. You stay on the mouse</span></div>
+      <div><b>Do</b><span>Claude Code, Codex and other AI apps can click and type for you</span></div>
+      <div><b>Stop</b><span>The kill switch halts it at once, and every action is logged on this computer</span></div>
+    </div>
+  </section>
+
+  <!-- macOS -->
+  <section class="page" data-page="perm" hidden>
+    <div class="head"><h1>Allow OpenHUD to see and click</h1>
+      <p>Only OpenHUD needs these. Every AI app works through it, so macOS won't ask again for each one.</p></div>
+    <div class="perms">
+      <div class="perm" id="p-screen"><div><b>Screen Recording</b><small>So your AI can see the screen</small></div>
+        <div class="row-acts"><span class="state" hidden>Allowed</span><button data-ask="screen">Allow</button><button class="quiet" data-open="screen">Open Settings</button></div></div>
+      <div class="perm" id="p-access"><div><b>Accessibility</b><small>So it can point, click and type</small></div>
+        <div class="row-acts"><span class="state" hidden>Allowed</span><button data-ask="accessibility">Allow</button><button class="quiet" data-open="accessibility">Open Settings</button></div></div>
+    </div>
+    <div class="guide" id="guide" hidden>
+      <ol>
+        <li>In System Settings, find <b>OpenHUD</b> in the list and switch it on</li>
+        <li>Not in the list? Drag <b>OpenHUD</b> from the Finder window into it</li>
+        <li>Or click <b>+</b> under the list and choose Applications, then OpenHUD</li>
+      </ol>
+      <span class="note">This window stays on top and updates by itself</span>
+    </div>
+    <div class="row-acts" id="relaunch-row" hidden><button class="primary" id="relaunch">Relaunch OpenHUD</button><span class="note">Screen Recording starts working after a relaunch</span></div>
+  </section>
+
+  <section class="page" data-page="ai">
+    <div class="head"><h1>Who answers when you ask</h1>
+      <p>Timers are answered on the spot. Everything else goes to the AI you pick here.</p></div>
+    <div class="opts" id="answerer" role="radiogroup" aria-label="Who answers"></div>
+    <div class="group" id="connect-group" hidden>
+      <h2>Let your AI apps use this computer</h2>
+      <div class="checks" id="agents"></div>
+      <div class="row-acts"><button id="connect" disabled>Connect selected</button><button class="quiet" id="refresh">Check again</button></div>
       <p class="msg" id="connect-out"></p>
-      <h3>Who answers in the bar</h3>
-      <p class="tip">Timers are answered on the spot; anything else goes to this AI. OpenHUD AI needs no setup: it teaches you step by step, sending each screenshot to openhud.ai for that step only (never stored).</p>
-      <div class="seg" id="answerer" role="group" aria-label="Who answers in the bar">
-        <button type="button" data-v="">Automatic</button><button type="button" data-v="claude">Claude Code</button><button type="button" data-v="codex">Codex</button><button type="button" data-v="openhud">OpenHUD AI</button>
-      </div>
-    </div></li>
+    </div>
+    <p class="note" id="missing"></p>
+  </section>
 
-    <li id="s-perm" hidden><span class="n">·</span><div>
-      <h2>Allow OpenHUD to see and click <span class="pill need" id="perm-count">0 of 2 enabled</span></h2>
-      <p>Only OpenHUD needs these. Every AI app you connect works through it, so macOS won't ask again for each one.</p>
-      <div class="rows">
-        <div class="row-item perm" id="p-screen">
-          <div><b>Screen Recording <span class="pill need" data-pill>Needed</span></b><small>So your AI can see the screen</small></div>
-          <div class="acts"><button data-ask="screen">Allow</button><button class="ghost" data-open="screen">Open Settings ↗</button></div>
-        </div>
-        <div class="row-item perm" id="p-access">
-          <div><b>Accessibility <span class="pill need" data-pill>Needed</span></b><small>So it can move the mouse and type</small></div>
-          <div class="acts"><button data-ask="accessibility">Allow</button><button class="ghost" data-open="accessibility">Open Settings ↗</button></div>
-        </div>
-      </div>
-      <div class="guide" id="guide" hidden>
-        <div class="guide-art" aria-hidden="true">
-          <div class="ga-finder"><span>Finder</span><img src="logo.png" alt=""><em>OpenHUD</em></div>
-          <img class="ga-drag" src="logo.png" alt="">
-          <div class="ga-list"><span>Privacy &amp; Security</span><i></i><i></i><i class="ga-slot"></i></div>
-        </div>
-        <ol class="guide-steps">
-          <li>In System Settings, find <b>OpenHUD</b> in the list and switch it on.</li>
-          <li>Not in the list? <b>Drag OpenHUD</b> from the Finder window we opened into the list.</li>
-          <li>Or click <b>+</b> under the list and choose Applications → OpenHUD.</li>
-        </ol>
-        <p class="tip">This window stays on top until both are on, and updates by itself.</p>
-      </div>
-      <p class="tip" id="perm-tip">Click Open Settings: macOS shows the exact page, and Finder shows OpenHUD ready to drag in.</p>
-      <div class="acts" id="relaunch-row" hidden><button class="primary" id="relaunch">Relaunch OpenHUD to finish</button><span class="tip">Screen Recording takes effect after a restart</span></div>
-    </div></li>
-
-    <li id="s-tray" hidden><span class="n">·</span><div>
-      <h2>Keep OpenHUD in your taskbar</h2>
-      <p>OpenHUD lives in the tray. Click <span class="tray">^</span> by the clock, then drag its icon onto the taskbar so it's always one click away. Click the icon to ask, right-click it for the menu.</p>
-    </div></li>
-    <li id="s-wayland" class="warn" hidden><span class="n">!</span><div>
-      <h2>You're on a Wayland session</h2>
-      <p>The island, the bar and timers work. Agents can't see or click on Wayland yet, so to let them use this computer, log out and pick an <b>Xorg</b> (X11) session on the login screen.</p>
-    </div></li>
-    <li id="s-login"><span class="n">·</span><div>
-      <h2>Start with your computer</h2>
-      <label><input type="checkbox" id="autostart"> Open OpenHUD when I log in</label>
-    </div></li>
-  </ol>
-  <footer><span id="again">You can open this again from the OpenHUD menu in the tray.</span><button class="primary" id="done">Start using OpenHUD</button></footer>
+  <section class="page" data-page="key">
+    <div class="head"><h1>Your shortcut</h1>
+      <p>Press it anywhere to ask OpenHUD.</p></div>
+    <div class="keys" id="keys" role="group" aria-label="Shortcut"></div>
+    <p class="msg" id="key-msg"></p>
+    <label class="line"><input type="checkbox" id="autostart"> Open OpenHUD when I log in</label>
+    <p class="note" id="tray-note" hidden>OpenHUD lives in the tray. Click <span class="tray">^</span> by the clock and drag its icon onto the taskbar to keep it one click away</p>
+    <p class="note" id="wayland-note" hidden>You're on a Wayland session. Timers and the bar work, but AI apps can't see or click yet. Pick an Xorg session on the login screen to let them</p>
+    <p class="note" id="again">Open this again any time from the menu bar icon</p>
+  </section>
 </main>
+
+<footer class="nav">
+  <span class="count" id="count"></span>
+  <div><button class="quiet" id="back">Back</button><button class="primary" id="next">Continue</button></div>
+</footer>
+
 <script>
 const { invoke } = window.__TAURI__.core;
 const $ = (id) => document.getElementById(id);
 const mac = OS === "macos";
-function number() {
-  let i = 1;
-  document.querySelectorAll("ol > li:not([hidden]) .n").forEach((n) => { if (n.textContent !== "!") n.textContent = i++; });
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+let state = {}, pages = [], at = 0;
+
+// ── paging ──
+function show(i) {
+  at = Math.max(0, Math.min(i, pages.length - 1));
+  document.querySelectorAll(".page").forEach((p) => p.hidden = p.dataset.page !== pages[at]);
+  $("count").textContent = `${at + 1} of ${pages.length}`;
+  $("back").hidden = at === 0;
+  $("next").textContent = at === pages.length - 1 ? "Done" : "Continue";
+  if (pages[at] === "hello") placeLock();
+}
+$("back").onclick = () => show(at - 1);
+$("next").onclick = () => (at === pages.length - 1 ? invoke("finish_onboarding") : show(at + 1));
+document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.tagName !== "BUTTON" && e.target.tagName !== "INPUT") $("next").click(); });
+
+// the demo box fits its button exactly
+function placeLock() {
+  const t = $("d-target").getBoundingClientRect(), d = document.querySelector(".demo").getBoundingClientRect();
+  const lock = $("d-lock"), cap = $("d-cap");
+  Object.assign(lock.style, { left: `${t.left - d.left - 6}px`, top: `${t.top - d.top - 6}px`, width: `${t.width + 12}px`, height: `${t.height + 12}px` });
+  Object.assign(cap.style, { left: `${t.left - d.left - 6}px`, top: `${t.bottom - d.top + 12}px` });
 }
 
-// ── shortcut ──
-const PRESETS = mac
-  ? [["alt+space", "⌥ Space"], ["ctrl+space", "⌃ Space"], ["cmd+shift+space", "⇧⌘ Space"], ["ctrl+alt+space", "⌃⌥ Space"]]
-  : [["ctrl+space", "Ctrl+Space"], ["alt+space", "Alt+Space"], ["ctrl+shift+space", "Ctrl+Shift+Space"], ["ctrl+alt+space", "Ctrl+Alt+Space"]];
-function drawKeys() {
-  const shown = $("key").textContent;
-  $("keys").innerHTML = PRESETS.map(([k, label]) => `<button type="button" class="key" data-k="${k}" aria-pressed="${label === shown}">${label}</button>`).join("")
-    + `<button type="button" class="key rec" id="rec">Record your own…</button>`;
-  $("keys").querySelectorAll("[data-k]").forEach((b) => b.onclick = () => setKey(b.dataset.k));
-  $("rec").onclick = record;
+// ── who answers, and which apps may use the computer ──
+const NAMES = { "": "Automatic", openhud: "OpenHUD AI", claude: "Claude Code", codex: "Codex" };
+let list = [], chosen = "";
+function drawAnswerer() {
+  const has = (id) => list.some((a) => a.id === id && a.status !== "missing");
+  const opts = [
+    ["openhud", "OpenHUD AI", "Teaches you step by step, no setup. Screenshots go to openhud.ai and aren't kept"],
+    ...(has("claude-code") ? [["claude", "Claude Code", "Teaches or does it for you, with your Claude plan"]] : []),
+    ...(has("codex") ? [["codex", "Codex", "Teaches or does it for you, with your ChatGPT plan"]] : []),
+  ];
+  if (!opts.some(([v]) => v === chosen)) chosen = opts.length > 1 ? (has("claude-code") ? "claude" : "codex") : "openhud";
+  $("answerer").innerHTML = opts.map(([v, name, sub]) =>
+    `<label class="opt ${v === chosen ? "on target" : ""}"><input type="radio" name="who" value="${v}" ${v === chosen ? "checked" : ""}>`
+    + `<span><b>${name}</b><small>${sub}</small></span></label>`).join("");
+  $("answerer").querySelectorAll("input").forEach((i) => i.onchange = async () => { chosen = i.value; await invoke("set_answerer", { name: chosen }); drawAnswerer(); });
 }
-async function setKey(k) {
-  $("key-msg").className = "msg";
-  try {
-    const label = await invoke("set_shortcut", { key: k });
-    $("key").textContent = label;
-    $("key-msg").className = "msg ok"; $("key-msg").textContent = `✓ Saved. Press ${label} anywhere to ask OpenHUD.`;
-    $("s-key").classList.add("done");
-  } catch (e) { $("key-msg").className = "msg err"; $("key-msg").textContent = String(e); }
-  drawKeys();
-}
-function record() {
-  const b = $("rec");
-  b.classList.add("listening"); b.textContent = "Press your keys…";
-  const done = () => document.removeEventListener("keydown", onKey, true);
-  function onKey(e) {
-    e.preventDefault();
-    if (["Control", "Alt", "Shift", "Meta"].includes(e.key)) return;
-    if (e.key === "Escape") { done(); drawKeys(); return; }
-    const mods = [e.ctrlKey && "ctrl", e.altKey && "alt", e.shiftKey && "shift", e.metaKey && (mac ? "cmd" : "super")].filter(Boolean);
-    if (!mods.length) { $("key-msg").className = "msg err"; $("key-msg").textContent = "Use at least one of Ctrl, Alt/⌥, Shift or ⌘ with a key."; return; }
-    const code = e.code.startsWith("Key") ? e.code.slice(3).toLowerCase() : e.code.startsWith("Digit") ? e.code.slice(5) : e.code.toLowerCase();
-    done(); setKey([...mods, code].join("+"));
-  }
-  document.addEventListener("keydown", onKey, true);
-}
-
-// ── agents ──
-const LABEL = { connected: ["ok", "✓ Connected"], off: ["off", "Installed"], other: ["need", "Uses another openhud"], missing: ["off", "Not installed"] };
+const STATUS = { connected: ["ok", "Connected"], off: ["", "Installed"], other: ["", "Uses another OpenHUD"] };
 async function loadAgents() {
-  $("agents-count").textContent = "checking…"; $("agents-count").className = "pill off";
-  let list = [];
   try { list = await invoke("agent_list"); } catch (e) { $("connect-out").className = "msg err"; $("connect-out").textContent = String(e); }
-  const connected = list.filter((a) => a.status === "connected").length;
-  const installed = list.filter((a) => a.status !== "missing").length;
-  $("agents-count").textContent = installed ? `${connected} of ${installed} connected` : "none installed yet";
-  $("agents-count").className = "pill " + (connected && connected === installed ? "ok" : connected ? "need" : "off");
-  $("s-agents").classList.toggle("done", connected > 0);
-  $("agents").innerHTML = list.map((a) => {
-    const [cls, text] = LABEL[a.status] || ["off", a.status];
+  const here = list.filter((a) => a.status !== "missing"), gone = list.filter((a) => a.status === "missing");
+  $("connect-group").hidden = !here.length;
+  $("agents").innerHTML = here.map((a) => {
+    const [cls, text] = STATUS[a.status] || ["", a.status];
     const can = a.status === "off" || a.status === "other";
-    return `<label class="row-item ${a.status === "missing" ? "missing" : ""}"><input type="checkbox" data-id="${a.id}" ${can ? "checked" : ""} ${can ? "" : "disabled"}>`
-      + `<span>${a.name}</span><span class="pill ${cls}">${text}</span></label>`;
-  }).join("") || `<p class="tip">No AI app found. Install Claude Code (claude.com/claude-code) or Codex, then press Check again. Timers work without one.</p>`;
-  const sync = () => { $("connect").disabled = !$("agents").querySelector("input:checked:not(:disabled)"); };
+    return `<label class="check"><input type="checkbox" data-id="${esc(a.id)}" ${can ? "checked" : ""} ${can ? "" : "disabled"}><span>${esc(a.name)}</span><em class="${cls}">${text}</em></label>`;
+  }).join("");
+  $("missing").textContent = gone.length ? `Also works with ${gone.map((a) => a.name).join(", ")} once installed` : "";
+  const sync = () => { $("connect").disabled = !state.hands || !$("agents").querySelector("input:checked:not(:disabled)"); };
   $("agents").querySelectorAll("input").forEach((i) => i.onchange = sync); sync();
-  // who answers: only installed ones can be picked
-  const has = { claude: list.some((a) => a.id === "claude-code" && a.status !== "missing"), codex: list.some((a) => a.id === "codex" && a.status !== "missing"), openhud: true };
-  $("answerer").querySelectorAll("button").forEach((b) => b.disabled = b.dataset.v !== "" && !has[b.dataset.v]);
+  drawAnswerer();
 }
 $("connect").onclick = async () => {
   const ids = [...$("agents").querySelectorAll("input:checked:not(:disabled)")].map((i) => i.dataset.id);
@@ -240,10 +260,44 @@ $("connect").onclick = async () => {
   loadAgents();
 };
 $("refresh").onclick = loadAgents;
-function drawAnswerer(v) {
-  $("answerer").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
+
+// ── shortcut ──
+const PRESETS = mac
+  ? [["alt+space", "⌥ Space"], ["ctrl+space", "⌃ Space"], ["cmd+shift+space", "⇧⌘ Space"], ["ctrl+alt+space", "⌃⌥ Space"]]
+  : [["ctrl+space", "Ctrl+Space"], ["alt+space", "Alt+Space"], ["ctrl+shift+space", "Ctrl+Shift+Space"], ["ctrl+alt+space", "Ctrl+Alt+Space"]];
+let shown = "";
+function drawKeys() {
+  $("keys").innerHTML = PRESETS.map(([k, label]) => `<button type="button" class="key ${label === shown ? "target" : ""}" data-k="${k}" aria-pressed="${label === shown}">${label}</button>`).join("")
+    + `<button type="button" class="key rec" id="rec">Record another</button>`;
+  $("keys").querySelectorAll("[data-k]").forEach((b) => b.onclick = () => setKey(b.dataset.k));
+  $("rec").onclick = record;
 }
-$("answerer").querySelectorAll("button").forEach((b) => b.onclick = async () => { await invoke("set_answerer", { name: b.dataset.v }); drawAnswerer(b.dataset.v); });
+async function setKey(k) {
+  $("key-msg").className = "msg";
+  try {
+    shown = await invoke("set_shortcut", { key: k });
+    $("key-msg").className = "msg ok"; $("key-msg").textContent = `Saved. Press ${shown} anywhere to ask OpenHUD`;
+  } catch (e) { $("key-msg").className = "msg err"; $("key-msg").textContent = String(e); }
+  drawKeys();
+}
+function record() {
+  const b = $("rec");
+  b.classList.add("listening"); b.textContent = "Press your keys";
+  const done = () => document.removeEventListener("keydown", onKey, true);
+  function onKey(e) {
+    e.preventDefault(); e.stopPropagation();
+    if (["Control", "Alt", "Shift", "Meta"].includes(e.key)) return;
+    if (e.key === "Escape") { done(); drawKeys(); return; }
+    const mods = [e.ctrlKey && "ctrl", e.altKey && "alt", e.shiftKey && "shift", e.metaKey && (mac ? "cmd" : "super")].filter(Boolean);
+    if (!mods.length) { $("key-msg").className = "msg err"; $("key-msg").textContent = `Hold ${mac ? "⌃, ⌥, ⇧ or ⌘" : "Ctrl, Alt or Shift"} with a key`; return; }
+    const code = e.code.startsWith("Key") ? e.code.slice(3).toLowerCase() : e.code.startsWith("Digit") ? e.code.slice(5) : e.code.toLowerCase();
+    done(); setKey([...mods, code].join("+"));
+  }
+  document.addEventListener("keydown", onKey, true);
+}
+$("autostart").onchange = async (e) => {
+  try { e.target.checked = await invoke("set_autostart", { on: e.target.checked }); } catch { e.target.checked = !e.target.checked; }
+};
 
 // ── permissions (macOS) ──
 let asked = false;
@@ -257,54 +311,40 @@ document.querySelectorAll("[data-open]").forEach((b) => b.onclick = () => {
 });
 $("relaunch").onclick = () => invoke("relaunch");
 function setPerm(id, on) {
-  const row = $(id), pill = row.querySelector("[data-pill]");
-  pill.className = "pill " + (on ? "ok" : "need"); pill.textContent = on ? "✓ Enabled" : "Needed";
-  row.querySelector(".acts").hidden = on;
+  const row = $(id);
+  row.querySelector(".state").hidden = !on;
+  row.querySelectorAll("button").forEach((b) => b.hidden = on);
 }
 async function perms() {
   const p = await invoke("permissions");
   setPerm("p-screen", p.screen); setPerm("p-access", p.accessibility);
-  const n = (p.screen ? 1 : 0) + (p.accessibility ? 1 : 0);
-  $("perm-count").textContent = `${n} of 2 enabled`; $("perm-count").className = "pill " + (n === 2 ? "ok" : "need");
+  const both = p.screen && p.accessibility;
   $("relaunch-row").hidden = !(asked && !p.screen);
-  $("s-perm").classList.toggle("done", n === 2);
-  if (n === 2) {
-    $("perm-tip").textContent = "All set. Every AI app you connected can now see and click through OpenHUD.";
-    $("guide").hidden = true;
-    invoke("pin_welcome", { on: false });
-  }
+  if (both) { $("guide").hidden = true; invoke("pin_welcome", { on: false }); }
+  if (pages[at] === "perm") $("next").textContent = both ? "Continue" : "Skip for now";
 }
 
-async function load() {
-  const s = await invoke("onboard_state");
-  $("s-move").hidden = !s.needs_move;
-  $("s-perm").hidden = s.os !== "macos";
-  $("s-tray").hidden = s.os !== "windows";
-  $("s-wayland").hidden = !(s.os === "linux" && s.session === "wayland");
-  if (s.os === "macos") $("again").textContent = "You can open this again from OpenHUD's menu-bar icon.";
-  if (s.shortcut && s.shortcut !== "click") $("key").textContent = s.shortcut;
-  else {
-    // nothing could be registered: another app holds every default
-    $("key").textContent = "not set";
-    $("key-msg").className = "msg err";
-    $("key-msg").textContent = "Another app already uses the usual shortcuts. Pick one below or record your own; until then, click the clock.";
-  }
-  drawKeys();
-  $("autostart").checked = s.autostart;
-  if (!s.hands) $("connect").disabled = true;
-  if (s.os === "macos") { perms(); setInterval(perms, 1500); }
-  drawAnswerer(await invoke("answerer"));
-  number();
-  loadAgents();
-}
 $("move").onclick = async () => {
   $("move-out").textContent = "Copying…";
   try { await invoke("move_to_applications"); } catch (e) { $("move-out").textContent = String(e); }
 };
-$("autostart").onchange = async (e) => {
-  try { e.target.checked = await invoke("set_autostart", { on: e.target.checked }); } catch { e.target.checked = !e.target.checked; }
-};
-$("done").onclick = () => invoke("finish_onboarding");
+
+async function load() {
+  state = await invoke("onboard_state");
+  pages = [state.needs_move && "move", "hello", state.os === "macos" && "perm", "ai", "key"].filter(Boolean);
+  $("tray-note").hidden = state.os !== "windows";
+  $("wayland-note").hidden = !(state.os === "linux" && state.session === "wayland");
+  if (state.os === "windows") $("again").textContent = "Open this again any time from the OpenHUD tray menu";
+  if (state.os === "linux") $("again").textContent = "Open this again any time from the OpenHUD tray menu";
+  if (state.shortcut && state.shortcut !== "click") shown = state.shortcut;
+  else { $("key-msg").className = "msg err"; $("key-msg").textContent = "Another app already uses the usual shortcuts. Pick one or record another"; }
+  $("autostart").checked = state.autostart;
+  chosen = await invoke("answerer");
+  drawKeys();
+  show(0);
+  loadAgents();
+  if (state.os === "macos") { perms(); setInterval(perms, 1500); }
+}
 load();
 </script>
 </body></html>
