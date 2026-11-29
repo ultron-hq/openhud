@@ -1,0 +1,10 @@
+# whisper.cpp (local voice input, via whisper-rs) builds with CMake. Build it for every
+# x86-64 CPU from 2013 on (AVX2, FMA, F16C), not just the CPU doing the build: the app is
+# distributed, and "native" also clashes with the generic target Rust's build tools pass.
+# Apple silicon and other ARM builds ignore these and use their own fast paths.
+[env]
+GGML_NATIVE = "OFF"
+GGML_AVX = "ON"
+GGML_AVX2 = "ON"
+GGML_FMA = "ON"
+GGML_F16C = "ON"

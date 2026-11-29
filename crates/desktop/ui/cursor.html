@@ -31,6 +31,12 @@
     color: var(--text); font: 400 13px/19px var(--sans); animation: in 0.2s var(--ease) both;
     display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
   .bubble[hidden] { display: none; }
+  /* voice: listening (with a level meter), downloading the model, turning speech into text */
+  .buddy.voice .tag { display: inline-flex; }
+  .buddy.voice .mark .mk-arcs path, .buddy.voice .mark .mk-ring { stroke: var(--accent); }
+  .meter { display: none; gap: 2px; align-items: center; height: 12px; }
+  .buddy.listening .meter { display: inline-flex; }
+  .meter i { width: 2px; border-radius: 1px; background: var(--accent); height: 3px; transition: height 0.06s linear; }
   @keyframes in { from { opacity: 0; transform: translateX(-4px); } }
 </style></head>
 <body>
@@ -42,7 +48,7 @@
       <circle class="mk-ring" r="11"/><circle class="mk-core" r="4"/>
     </svg>
   </div>
-  <div class="tag"><em id="t-kind"></em><span id="t-text"></span></div>
+  <div class="tag"><em id="t-kind"></em><span class="meter" id="meter"><i></i><i></i><i></i><i></i><i></i></span><span id="t-text"></span></div>
 </div>
 <div class="bubble" id="bubble" hidden></div>
 <script>
@@ -77,13 +83,37 @@ function say(text) {
 invoke("voice_on").then((v) => { voice = !!v; }).catch(() => {});
 listen("voice-changed", (e) => { voice = !!e.payload; if (!voice) try { speechSynthesis.cancel(); } catch {} });
 // The AI is pointing at something: the window flies there (the app moves it), this shows what.
+// Push-to-talk: the app reports each stage while the shortcut is held and after.
+let voiceState = null, voiceUntil = 0;
+listen("voice", (e) => {
+  const { state, detail } = e.payload || {};
+  if (state === "listening") {
+    if (voiceState !== "listening") tone([520]);
+    const l = typeof detail === "number" ? detail : 0;
+    document.querySelectorAll("#meter i").forEach((bar, i) => { bar.style.height = `${3 + Math.round(9 * l * [0.5, 0.8, 1, 0.8, 0.5][i])}px`; });
+  }
+  voiceState = state; voiceUntil = Date.now() + (state === "heard" || state === "error" ? 4000 : 600000);
+  if (state === "heard") $("t-text").dataset.heard = detail || "";
+  if (state === "error") $("t-text").dataset.err = detail || "";
+  if (state === "downloading") $("t-text").dataset.pct = String(detail);
+  draw();
+});
 listen("point", (e) => { pointing = e.payload; if (pointing !== null) tone([660]); draw(); });
 
 function draw() {
   const b = $("buddy");
   const running = !!req && req.status === "running";
   const done = !running && Date.now() < flash;
-  b.className = "buddy " + (pointing !== null ? "pointing" : running ? "working" : done ? "done" : "idle");
+  const voiceOn = voiceState && Date.now() < voiceUntil && !(voiceState === "heard" && running);
+  b.className = "buddy " + (voiceOn ? `voice ${voiceState}` : pointing !== null ? "pointing" : running ? "working" : done ? "done" : "idle");
+  if (voiceOn) {
+    const t = $("t-text");
+    const v = { listening: ["LISTENING", "let go to ask"], downloading: ["VOICE", `getting the voice model · ${t.dataset.pct || 0}%`],
+      transcribing: ["HEARD", "turning it into words"], heard: ["YOU SAID", t.dataset.heard], error: ["VOICE", t.dataset.err] }[voiceState] || ["", ""];
+    $("t-kind").textContent = v[0]; t.textContent = v[1];
+    $("bubble").hidden = true;
+    return;
+  }
   $("bubble").hidden = !(done && req && req.output && pointing === null);
   if (pointing !== null) {
     $("t-kind").textContent = "LOOK HERE"; $("t-text").textContent = pointing || "Your AI is pointing at this";

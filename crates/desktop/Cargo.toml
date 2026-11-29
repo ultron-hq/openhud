@@ -16,6 +16,9 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 dirs = "6"
+cpal = "0.18"
+whisper-rs = "0.16"
+ureq = "3"
 ultron-core = { path = "../core" }
 tauri = { version = "2", features = ["tray-icon", "macos-private-api", "image-png"] }
 tauri-plugin-global-shortcut = "2"

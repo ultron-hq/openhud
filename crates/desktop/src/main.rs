@@ -6,6 +6,7 @@
 
 mod intent;
 mod onboard;
+mod voice;
 
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -479,7 +480,10 @@ fn hands_log() -> std::path::PathBuf {
 
 /// New highlights in the Hands log since `from`: Some((box, caption, until)) to point at
 /// one, None (inside Some) when a step ended. Returns the new end of the file.
-fn read_highlights(from: u64) -> (u64, Option<Option<([f64; 4], String, f64)>>) {
+/// A highlight to point at: its box, its caption, and until when (Unix seconds).
+type Highlight = ([f64; 4], String, f64);
+
+fn read_highlights(from: u64) -> (u64, Option<Option<Highlight>>) {
     use std::io::{Read, Seek, SeekFrom};
     let path = hands_log();
     let len = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
@@ -514,6 +518,9 @@ fn read_highlights(from: u64) -> (u64, Option<Option<([f64; 4], String, f64)>>) 
     (len, last)
 }
 
+/// A flight in progress: when it started, from where, and to where.
+type Flight = (std::time::Instant, (f64, f64), (f64, f64));
+
 /// The pointer companion's loop (see the setup comment).
 fn companion(handle: AppHandle) {
     let Some(w) = handle.get_webview_window("cursor") else { return };
@@ -536,7 +543,7 @@ fn companion(handle: AppHandle) {
     }
     let mut log_end = std::fs::metadata(hands_log()).map(|m| m.len()).unwrap_or(0);
     let mut point: Option<([f64; 4], f64)> = None; // box, until
-    let mut flight: Option<(std::time::Instant, (f64, f64), (f64, f64))> = None;
+    let mut flight: Option<Flight> = None;
     let (mut at, mut visible, mut want, mut n) = ((f64::NAN, f64::NAN), false, false, 0u32);
     loop {
         std::thread::sleep(std::time::Duration::from_millis(16));
@@ -579,7 +586,8 @@ fn companion(handle: AppHandle) {
                 .as_ref()
                 .is_some_and(|r| r.status == "running" || (r.ended > 0.0 && now() - r.ended < 8.0));
             let bar_open = handle.get_webview_window("bar").is_some_and(|b| b.is_visible().unwrap_or(false));
-            want = (cursor_on() || busy || point.is_some()) && !bar_open;
+            let talking = VOICE_BUSY.load(std::sync::atomic::Ordering::Relaxed);
+            want = (cursor_on() || busy || talking || point.is_some()) && !bar_open;
             if want != visible {
                 if want {
                     // never take the keyboard from what you're typing in
@@ -638,6 +646,95 @@ fn companion(handle: AppHandle) {
 /// The companion window's size: room for the reticle, a status line and an answer bubble.
 const COMPANION_W: i32 = 320;
 const COMPANION_H: i32 = 132;
+
+// ── push-to-talk ──
+
+/// Held at least this long, the shortcut means "listen" instead of "open the bar".
+const HOLD_FOR_VOICE_MS: u64 = 350;
+static KEY_HELD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static KEY_PRESS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// True from the moment listening starts until the words are sent (the companion shows).
+pub static VOICE_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static RECORDING: Mutex<Option<voice::Recording>> = Mutex::new(None);
+
+fn voice_event(app: &AppHandle, state: &str, detail: serde_json::Value) {
+    let _ = app.emit("voice", serde_json::json!({ "state": state, "detail": detail }));
+}
+
+fn key_down(app: &AppHandle) {
+    use std::sync::atomic::Ordering::Relaxed;
+    // keyboards repeat a held key: only the first press counts
+    if KEY_HELD.swap(true, Relaxed) {
+        return;
+    }
+    let press = (now() * 1000.0) as u64;
+    KEY_PRESS.store(press, Relaxed);
+    // an open bar closes on the press, like before
+    if app.get_webview_window("bar").is_some_and(|b| b.is_visible().unwrap_or(false)) {
+        toggle(app);
+        KEY_PRESS.store(0, Relaxed);
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(HOLD_FOR_VOICE_MS));
+        if !KEY_HELD.load(Relaxed) || KEY_PRESS.load(Relaxed) != press {
+            return;
+        }
+        VOICE_BUSY.store(true, Relaxed);
+        let level_app = app.clone();
+        match voice::start(move |l| voice_event(&level_app, "listening", serde_json::json!(l))) {
+            Ok(rec) => {
+                *RECORDING.lock().unwrap() = Some(rec);
+                voice_event(&app, "listening", serde_json::json!(0));
+            }
+            Err(e) => {
+                VOICE_BUSY.store(false, Relaxed);
+                voice_event(&app, "error", serde_json::json!(e));
+            }
+        }
+    });
+}
+
+fn key_up(app: &AppHandle) {
+    use std::sync::atomic::Ordering::Relaxed;
+    KEY_HELD.store(false, Relaxed);
+    let press = KEY_PRESS.swap(0, Relaxed);
+    if press == 0 {
+        return;
+    }
+    let held = (now() * 1000.0) as u64 - press;
+    let rec = RECORDING.lock().unwrap().take();
+    match rec {
+        Some(rec) => {
+            let app = app.clone();
+            std::thread::spawn(move || {
+                let words = (|| {
+                    let samples = rec.finish()?;
+                    if !voice::model_path().exists() {
+                        let a = app.clone();
+                        voice::ensure_model(move |p| voice_event(&a, "downloading", serde_json::json!(p)))?;
+                    }
+                    voice_event(&app, "transcribing", serde_json::Value::Null);
+                    voice::transcribe(&samples)
+                })();
+                VOICE_BUSY.store(false, Relaxed);
+                match words {
+                    Ok(text) if !voice::is_noise(&text) => {
+                        voice_event(&app, "heard", serde_json::json!(text));
+                        let st = app.state::<App>();
+                        let _ = ask(text, st, app.clone());
+                    }
+                    Ok(_) => voice_event(&app, "error", serde_json::json!("Didn't catch that. Hold the shortcut and speak.")),
+                    Err(e) => voice_event(&app, "error", serde_json::json!(e)),
+                }
+            });
+        }
+        // a quick tap (or a hold that ended before listening began): open the bar
+        None if held < HOLD_FOR_VOICE_MS + 50 => toggle(app),
+        None => {}
+    }
+}
 
 /// When the bar last opened (Unix ms).
 static BAR_OPENED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -961,10 +1058,10 @@ fn main() {
         ))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|app, _shortcut, event| {
-                    if event.state() == ShortcutState::Pressed {
-                        toggle(app);
-                    }
+                // Tap: open (or close) the bar. Hold: talk, and let go to ask.
+                .with_handler(|app, _shortcut, event| match event.state() {
+                    ShortcutState::Pressed => key_down(app),
+                    ShortcutState::Released => key_up(app),
                 })
                 .build(),
         )
