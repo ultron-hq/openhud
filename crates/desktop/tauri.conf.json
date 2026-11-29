@@ -57,6 +57,22 @@
         "center": true,
         "titleBarStyle": "Overlay",
         "hiddenTitle": true
+      },
+      {
+        "label": "cursor",
+        "url": "cursor.html",
+        "title": "OpenHUD cursor",
+        "width": 280,
+        "height": 32,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "shadow": false,
+        "focus": false,
+        "visible": false,
+        "visibleOnAllWorkspaces": true
       }
     ]
   },

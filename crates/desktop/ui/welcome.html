@@ -201,10 +201,11 @@
 
   <section class="page" data-page="key">
     <div class="head"><span class="label">04 <i>//</i> SHORTCUT</span><h1>Your shortcut</h1>
-      <p>Press it anywhere to ask OpenHUD.</p></div>
+      <p>Press it anywhere. The bar opens right at your pointer.</p></div>
     <div class="keys" id="keys" role="group" aria-label="Shortcut"></div>
     <p class="msg" id="key-msg"></p>
     <label class="line"><input type="checkbox" id="autostart"> Open OpenHUD when I log in</label>
+    <label class="line"><input type="checkbox" id="cursor"> Show OpenHUD by the pointer <span class="note">(a small mark that shows what your AI is doing)</span></label>
     <label class="line"><input type="checkbox" id="island"> Keep the clock on screen <span class="note">(otherwise it shows only while your AI works)</span></label>
     <p class="note" id="tray-note" hidden>OpenHUD lives in the tray. Click <span class="tray">^</span> by the clock and drag its icon onto the taskbar to keep it one click away</p>
     <p class="note" id="wayland-note" hidden>You're on a Wayland session. Timers and the bar work, but AI apps can't see or click yet. Pick an Xorg session on the login screen to let them</p>
@@ -341,6 +342,7 @@ function record() {
   }
   document.addEventListener("keydown", onKey, true);
 }
+$("cursor").onchange = async (e) => { e.target.checked = await invoke("set_cursor_on", { on: e.target.checked }); };
 $("island").onchange = async (e) => { e.target.checked = await invoke("set_island_always", { on: e.target.checked }); };
 $("autostart").onchange = async (e) => {
   try { e.target.checked = await invoke("set_autostart", { on: e.target.checked }); } catch { e.target.checked = !e.target.checked; }
@@ -386,7 +388,7 @@ async function load() {
   if (state.shortcut && state.shortcut !== "click") shown = state.shortcut;
   else { $("key-msg").className = "msg err"; $("key-msg").textContent = "Another app already uses the usual shortcuts. Pick one or record another"; }
   $("autostart").checked = state.autostart;
-  try { $("island").checked = await invoke("island_mode"); } catch {}
+  try { $("island").checked = await invoke("island_mode"); $("cursor").checked = await invoke("cursor_mode"); } catch {}
   chosen = await invoke("answerer");
   try { live = await invoke("teach_live"); } catch {}
   drawKeys();

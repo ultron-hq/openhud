@@ -1,0 +1,71 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="app.css"><title>OpenHUD cursor</title>
+<script src="os.js"></script>
+<style>
+  /* OpenHUD's companion: a small reticle that rides beside the mouse pointer. At rest it is
+     a quiet mark; while your AI works or teaches it turns and shows one line of status.
+     The window is click-through, so it never gets in the way of the pointer. */
+  html, body { background: transparent; }
+  .buddy { display: flex; align-items: center; gap: 8px; height: 32px; padding: 4px; }
+  .dot { position: relative; width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 50%;
+    transition: opacity 0.3s var(--ease), transform 0.3s var(--ease); }
+  .dot .mark { width: 18px; height: 18px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6)); }
+  /* at rest: present, but quiet */
+  .buddy.idle .dot { opacity: 0.6; transform: scale(0.85); }
+  .buddy.idle .mark .mk-arcs path, .buddy.idle .mark .mk-ring { stroke: #e9e9ec; }
+  .buddy.done .mark .mk-arcs path, .buddy.done .mark .mk-ring { stroke: var(--ok); }
+  /* one line of status, on graphite glass */
+  .tag { display: none; align-items: center; gap: 8px; height: 24px; max-width: 220px; padding: 0 10px; border-radius: 12px;
+    background: rgba(18, 19, 22, 0.92); border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.4);
+    color: var(--text); font: 500 12px/1 var(--sans); white-space: nowrap; animation: in 0.2s var(--ease) both; }
+  .tag em { font: 500 10px/1 var(--readout); font-stretch: 87.5%; letter-spacing: 0.06em; font-style: normal; color: var(--accent); flex: none; }
+  .tag span { overflow: hidden; text-overflow: ellipsis; }
+  .buddy.done .tag em { color: var(--ok); }
+  .buddy.working .tag, .buddy.done .tag { display: inline-flex; }
+  @keyframes in { from { opacity: 0; transform: translateX(-4px); } }
+</style></head>
+<body>
+<div class="buddy idle" id="buddy">
+  <div class="dot">
+    <svg class="mark" viewBox="-32 -32 64 64" aria-hidden="true">
+      <g class="mk-arcs"><path d="M-17.6 -8.8A20 20 0 0 1 -8.8 -17.6"/><path d="M8.8 -17.6A20 20 0 0 1 17.6 -8.8"/><path d="M17.6 8.8A20 20 0 0 1 8.8 17.6"/><path d="M-8.8 17.6A20 20 0 0 1 -17.6 8.8"/></g>
+      <path class="mk-ticks" d="M0 -26v6M0 20v6M-26 0h6M20 0h6"/>
+      <circle class="mk-ring" r="11"/><circle class="mk-core" r="4"/>
+    </svg>
+  </div>
+  <div class="tag"><em id="t-kind"></em><span id="t-text"></span></div>
+</div>
+<script>
+const { invoke } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
+const $ = (id) => document.getElementById(id);
+const two = (n) => String(n).padStart(2, "0");
+let req = null, flash = 0, agent = "";
+
+function draw() {
+  const b = $("buddy");
+  const running = !!req && req.status === "running";
+  const done = !running && Date.now() < flash;
+  b.className = "buddy " + (running ? "working" : done ? "done" : "idle");
+  if (running && req.step) {
+    const [n, caption] = req.step.split("\t");
+    $("t-kind").textContent = `STEP ${two(+n || 0)}`; $("t-text").textContent = caption || "";
+  } else if (running) {
+    $("t-kind").textContent = "WORKING"; $("t-text").textContent = agent || "OpenHUD";
+  } else if (done) {
+    $("t-kind").textContent = req.status === "error" ? "STOPPED" : "DONE";
+    $("t-text").textContent = (req.output || "").split("\n")[0] || "Open the bar to see";
+  }
+}
+function onRequest(r) {
+  const was = req && req.status;
+  req = r;
+  if (r && was === "running" && r.status !== "running") flash = Date.now() + 4000;
+  draw();
+}
+listen("request", (e) => onRequest(e.payload));
+invoke("request").then(onRequest).catch(() => {});
+invoke("agent_name").then((a) => { agent = a || ""; draw(); }).catch(() => {});
+setInterval(draw, 500);
+</script>
+</body></html>

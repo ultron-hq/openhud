@@ -172,6 +172,28 @@ fn set_island_always(app: AppHandle, on: bool) -> bool {
     on
 }
 
+/// The companion beside the mouse pointer: on unless switched off.
+fn cursor_on() -> bool {
+    saved("desktop-cursor").as_deref() != Some("off")
+}
+
+#[tauri::command]
+fn cursor_mode() -> bool {
+    cursor_on()
+}
+
+#[tauri::command]
+fn set_cursor_on(app: AppHandle, on: bool) -> bool {
+    save("desktop-cursor", if on { "on" } else { "off" });
+    if let Some(t) = app.try_state::<TrayCursor>() {
+        let _ = t.0.set_checked(on);
+    }
+    on
+}
+
+/// The tray's "Show OpenHUD by the pointer" switch.
+struct TrayCursor(tauri::menu::CheckMenuItem<tauri::Wry>);
+
 /// The tray's "Keep the clock on screen" switch.
 struct TrayIsland(tauri::menu::CheckMenuItem<tauri::Wry>);
 
@@ -408,16 +430,51 @@ fn toggle(app: &AppHandle) {
     if w.is_visible().unwrap_or(false) {
         let _ = w.hide();
     } else {
-        place(app, "bar", 180.0);
+        BAR_OPENED.store((now() * 1000.0) as u64, std::sync::atomic::Ordering::Relaxed);
+        let at = bar_spot(app);
+        put_bar(app, at);
         let _ = w.show();
         let _ = w.set_focus();
         let _ = w.emit("bar-open", ());
-        // the window manager may move it on show; put it back in the middle
+        // the window manager may move it on show; put it back
         let app = app.clone();
         std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_millis(60));
-            place(&app, "bar", 180.0);
+            put_bar(&app, at);
         });
+    }
+}
+
+/// When the bar last opened (Unix ms).
+static BAR_OPENED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Where the bar opens: at the mouse pointer, its reticle right under it, kept inside the
+/// pointer's screen and with room to grow downward for an answer. None: the old spot,
+/// centred near the top (when the pointer can't be read).
+fn bar_spot(app: &AppHandle) -> Option<(i32, i32)> {
+    let w = app.get_webview_window("bar")?;
+    let p = app.cursor_position().ok()?;
+    let m = app.monitor_from_point(p.x, p.y).ok()??;
+    let s = m.scale_factor();
+    let (mx, my) = (m.position().x as f64, m.position().y as f64);
+    let (mw, mh) = (m.size().width as f64, m.size().height as f64);
+    // (a hidden window can report no size on Linux, so never assume less than the bar's own)
+    let bw = w.outer_size().map(|z| z.width as f64).unwrap_or(0.0).max(680.0 * s);
+    let room = 380.0 * s;
+    let x = (p.x - 30.0 * s).clamp(mx + 8.0 * s, (mx + mw - bw - 8.0 * s).max(mx));
+    let mut y = p.y - 30.0 * s;
+    if y + room > my + mh {
+        y = my + mh - room;
+    }
+    Some((x as i32, y.max(my + 8.0 * s) as i32))
+}
+
+fn put_bar(app: &AppHandle, at: Option<(i32, i32)>) {
+    match (at, app.get_webview_window("bar")) {
+        (Some((x, y)), Some(w)) => {
+            let _ = w.set_position(tauri::PhysicalPosition::new(x, y));
+        }
+        _ => place(app, "bar", 180.0),
     }
 }
 
@@ -731,6 +788,8 @@ fn main() {
             teach_live,
             island_mode,
             set_island_always,
+            cursor_mode,
+            set_cursor_on,
             onboard::agent_list,
             onboard::connect_agent,
             fit_bar,
@@ -750,8 +809,12 @@ fn main() {
         ])
         .on_window_event(|w, e| {
             if w.label() == "bar" {
+                // Clicking elsewhere closes the bar, but not the focus flicker some window
+                // systems send as it appears under the pointer.
                 if let WindowEvent::Focused(false) = e {
-                    let _ = w.hide();
+                    if now() - BAR_OPENED.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1000.0 > 0.5 {
+                        let _ = w.hide();
+                    }
                 }
             }
         })
@@ -787,8 +850,10 @@ fn main() {
             let welcome = MenuItem::with_id(app, "welcome", "Set up OpenHUD…", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit OpenHUD", true, None::<&str>)?;
             let keep = tauri::menu::CheckMenuItem::with_id(app, "island", "Keep the clock on screen", true, island_always(), None::<&str>)?;
-            let menu = Menu::with_items(app, &[&ask_item, &keep, &welcome, &quit])?;
+            let buddy = tauri::menu::CheckMenuItem::with_id(app, "cursor", "Show OpenHUD by the pointer", true, cursor_on(), None::<&str>)?;
+            let menu = Menu::with_items(app, &[&ask_item, &buddy, &keep, &welcome, &quit])?;
             app.manage(TrayIsland(keep.clone()));
+            app.manage(TrayCursor(buddy.clone()));
             app.manage(TrayAsk(ask_item.clone()));
             let mut tray = TrayIconBuilder::new()
                 .menu(&menu)
@@ -796,6 +861,10 @@ fn main() {
                 .on_menu_event(|app, ev| match ev.id().as_ref() {
                     "bar" => toggle(app),
                     "welcome" => onboard::show(app),
+                    "cursor" => {
+                        let on = !cursor_on();
+                        set_cursor_on(app.clone(), on);
+                    }
                     "island" => {
                         let on = !island_always();
                         set_island_always(app.clone(), on);
@@ -836,6 +905,63 @@ fn main() {
                 }
                 std::thread::sleep(std::time::Duration::from_secs(1800));
             });
+
+            // The companion rides beside the pointer (hidden while the bar is open, or when
+            // switched off). Its window ignores the mouse, so clicks go straight through.
+            {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    let Some(w) = handle.get_webview_window("cursor") else { return };
+                    // (click-through is set after the window is shown: on Linux the native
+                    // window doesn't exist before that, and asking earlier crashes tao)
+                    // GTK gives a webview a 200 px minimum height; keep it one line tall.
+                    #[cfg(target_os = "linux")]
+                    {
+                        use gtk::prelude::{GtkWindowExt, WidgetExt};
+                        let w2 = w.clone();
+                        let _ = w.run_on_main_thread(move || {
+                            if let Ok(gw) = w2.gtk_window() {
+                                gw.set_size_request(280, 32);
+                                gw.resize(280, 32);
+                            }
+                            if let Ok(vbox) = w2.default_vbox() {
+                                vbox.set_size_request(280, 32);
+                            }
+                        });
+                    }
+                    let (mut last, mut visible, mut want, mut n) = ((f64::NAN, f64::NAN), false, false, 0u32);
+                    loop {
+                        std::thread::sleep(std::time::Duration::from_millis(16));
+                        // checking settings and the bar costs more than a move, so not every frame
+                        if n % 8 == 0 {
+                            let bar_open = handle.get_webview_window("bar").is_some_and(|b| b.is_visible().unwrap_or(false));
+                            want = cursor_on() && !bar_open;
+                            if want != visible {
+                                if want {
+                                    let _ = w.show();
+                                    std::thread::sleep(std::time::Duration::from_millis(60));
+                                    let _ = w.set_ignore_cursor_events(true);
+                                } else {
+                                    let _ = w.hide();
+                                }
+                                visible = want;
+                                last = (f64::NAN, f64::NAN);
+                            }
+                        }
+                        n = n.wrapping_add(1);
+                        if !want {
+                            continue;
+                        }
+                        let Ok(p) = handle.cursor_position() else { continue };
+                        if (p.x, p.y) == last {
+                            continue;
+                        }
+                        last = (p.x, p.y);
+                        let scale = handle.monitor_from_point(p.x, p.y).ok().flatten().map(|m| m.scale_factor()).unwrap_or(1.0);
+                        let _ = w.set_position(tauri::PhysicalPosition::new((p.x + 14.0 * scale) as i32, (p.y + 14.0 * scale) as i32));
+                    }
+                });
+            }
 
             // The island appears only while your AI works or teaches (and a moment after),
             // unless "Keep the clock on screen" is on. A running timer shows beside the

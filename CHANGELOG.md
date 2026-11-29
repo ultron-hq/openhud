@@ -5,6 +5,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- OpenHUD lives by your mouse pointer: a small reticle that stays quiet at rest and, while your AI works or teaches, turns and shows one line ("STEP 02  Click Indicators"). Click-through, so it never gets in the way. Switch it off in setup or the tray menu.
+
+### Changed
+- The shortcut opens the bar right at your pointer, kept on the screen you're using, instead of the middle of the screen.
+
 ## [0.3.6] - 2026-11-29
 
 ### Changed
