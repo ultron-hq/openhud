@@ -273,6 +273,9 @@ pub fn ensure_focus(want: Option<i64>) -> Result<(), HandsError> {
 /// and it stops (reporting how much got through) if focus moves to another window, so
 /// text can't silently land in the wrong place. Without it, the window focused at the
 /// start is guarded the same way.
+/// The pause between characters on Linux (see `type_text`).
+const LINUX_KEY_GAP_MS: u64 = 6;
+
 pub fn type_text(text: &str, delay_ms: u64, window: Option<i64>) -> Result<(), HandsError> {
     ensure_focus(window)?;
     let target = window.or_else(crate::desktop::active_window);
@@ -298,12 +301,22 @@ pub fn type_text(text: &str, delay_ms: u64, window: Option<i64>) -> Result<(), H
         }
         let line = line.replace('\t', "    ");
         let chars: Vec<char> = line.chars().collect();
-        let piece = if delay_ms > 0 { 1 } else { 8 };
+        // On X11, enigo types a character by remapping a spare keycode; several in one call
+        // can race the app reading them (Chrome turned "Download" into "Downloda"), so Linux
+        // sends one character at a time with a short gap. macOS and Windows post Unicode
+        // text directly and keep the faster pieces.
+        let (piece, gap) = if delay_ms > 0 {
+            (1, delay_ms)
+        } else if cfg!(target_os = "linux") {
+            (1, LINUX_KEY_GAP_MS)
+        } else {
+            (8, 8)
+        };
         for chunk in chars.chunks(piece) {
             stop_at(typed)?;
             e.text(&chunk.iter().collect::<String>()).map_err(fail)?;
             typed += chunk.len();
-            sleep(Duration::from_millis(delay_ms.max(8)));
+            sleep(Duration::from_millis(gap));
         }
     }
     Ok(())

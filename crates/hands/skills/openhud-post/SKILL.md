@@ -35,15 +35,17 @@ You post as the person, from their browser where they're already logged in, usin
 3. **Attach media before typing.** A long text or a link preview pushes the toolbar
    down, so the media button moves. Click the media/image icon, then in the file
    dialog press `ctrl+l`, type the full file path, press `enter`.
-4. Click the text box and type with `type_text` and `delay_ms: 30`. Fast typing gets
-   letters dropped or swapped on X and LinkedIn. Newlines in the text become new lines.
+4. Click the text box, `wait` 1 s (editors that are still starting up reorder keys), and
+   type with `type_text` and `delay_ms: 30`. Fast typing gets letters dropped or swapped
+   on X and LinkedIn ("Download" became "Downloda"). Newlines become new lines.
 5. `screenshot` and read the whole post back. Fix typos by double-clicking the word and
    retyping it. Check the counter isn't negative (red) and media shows "Ready" or a
    preview (videos need time to process; `wait` and look again).
 
 ## 3. Post and verify
 
-- Take a fresh screenshot right before clicking Post, because buttons move as media loads.
+- Take a fresh screenshot right before posting, because buttons move as media loads. On X,
+  `key ctrl+Return` posts and is more reliable than clicking the button.
 - After posting, look for the platform's confirmation ("Your post was sent" on X) and
   open the profile to see the post is there.
 - Tell the person exactly what went up, with the link if you can see it.
@@ -51,8 +53,10 @@ You post as the person, from their browser where they're already logged in, usin
 ## Replies and threads
 
 - Reply: open the post (from the profile page, click its text), click "Post your
-  reply", type, Reply. Replying to your own post is a good place for the install
+  reply", then the same as steps 4 and 5: wait, type with `delay_ms: 30`, read it back,
+  then post. Replying to your own post is a good place for the install
   command or link, so the main post stays clean.
+- Links: X shows a preview card for the first link, so put the one you want shown first.
 - Thread on X: in the composer, use the "+" button to add the next post before posting.
 
 ## Rules
