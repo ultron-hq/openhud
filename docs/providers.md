@@ -1,6 +1,6 @@
 # Model providers
 
-Ultron uses a language model for three roles. Each can use a different provider.
+OpenHUD uses a language model for three roles. Each can use a different provider.
 
 | Role | Used for | Wants |
 | --- | --- | --- |
@@ -12,9 +12,9 @@ Ultron uses a language model for three roles. Each can use a different provider.
 
 | Provider | Setup |
 | --- | --- |
-| **Claude Code CLI** (default) | Install Claude Code; Ultron runs `claude -p`. Uses your Claude plan. |
-| **Codex CLI** | Install Codex; Ultron runs `codex exec`. |
-| **Local** | Run Ollama, LM Studio, llama.cpp server or vLLM, and give Ultron its OpenAI-compatible URL. Nothing leaves your machine. |
+| **Claude Code CLI** (default) | Install Claude Code; OpenHUD runs `claude -p`. Uses your Claude plan. |
+| **Codex CLI** | Install Codex; OpenHUD runs `codex exec`. |
+| **Local** | Run Ollama, LM Studio, llama.cpp server or vLLM, and give OpenHUD its OpenAI-compatible URL. Nothing leaves your machine. |
 | **API key** | Anthropic, OpenAI, Google Gemini, OpenRouter, or any OpenAI-compatible endpoint. Keys are kept in the OS keychain, never in config files. |
 
 The contract is the same for every provider: the model returns a skill command or a one-sentence

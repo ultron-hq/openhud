@@ -1,10 +1,10 @@
-# Contributing to Ultron
+# Contributing to OpenHUD
 
 Thanks for helping. This guide covers how the port works and what a good pull request looks like.
 
 ## How the rewrite works
 
-Ultron started as a Python app. The Rust version is built **unit by unit**, and each unit has to
+OpenHUD started as Ultron, a personal desktop agent written in Python. The Rust version is built **unit by unit**, and each unit has to
 behave like the original before it is merged:
 
 1. Pick an `open` unit in [rust/MAP.md](rust/MAP.md) (or an issue), and comment that you are taking it.

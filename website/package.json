@@ -1,5 +1,5 @@
 {
-  "name": "ultron-website",
+  "name": "openhud-website",
   "private": true,
   "scripts": {
     "dev": "next dev",

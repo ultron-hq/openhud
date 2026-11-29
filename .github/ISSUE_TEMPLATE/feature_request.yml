@@ -6,13 +6,13 @@ body:
     id: problem
     attributes:
       label: What do you want to do?
-      description: The task or problem, in your words. "When I ..., I want Ultron to ..."
+      description: The task or problem, in your words. "When I ..., I want OpenHUD to ..."
     validations:
       required: true
   - type: textarea
     id: idea
     attributes:
-      label: How could Ultron do it?
+      label: How could OpenHUD do it?
   - type: checkboxes
     id: help
     attributes:

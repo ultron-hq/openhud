@@ -6,7 +6,7 @@ against the original and builds on Windows, macOS and Linux. Live status, unit b
 
 | Wave | What lands | Status |
 | --- | --- | --- |
-| 0 | Workspace, CI on three OSes, `ultron` CLI front door, single instance | done |
+| 0 | Workspace, CI on three OSes, CLI front door, single instance | done |
 | 1 | Pure logic: config, sessions + reports, memory, tasks, router, fuzzy app matching, workflows | mostly done: config, sessions, reports, memory, tasks, router and commands are ported and checked; app matching and workflows remain |
 | 2 | Model providers (Claude Code, Codex, local, API keys) and the skills | |
 | 3 | Desktop UI in Tauri: flip-clock island, prompt bar, companion, dashboard, tray, installers | next |

@@ -1,26 +1,28 @@
 # Architecture
 
-Ultron is one Rust workspace. The core has no UI, so every rule in it can be tested and
+OpenHUD is one Rust workspace. The core has no UI, so every rule in it can be tested and
 checked against the original without a screen.
 
 ```
 crates/
   core/       routing, memory, sessions, tasks, IPC — no UI, no I/O beyond SQLite and files
-  app/        the `ultron-rs` binary: CLI front door today, the Tauri app from wave 3
+  hands/      the `openhud` binary: the MCP server agents use (screenshots, mouse, keyboard,
+              highlights), setup and the kill switch, and `openhud teach`
+  desktop/    `openhud-app`, the Tauri app: island, prompt bar, welcome window, tray;
+              its HTML/CSS/JS is in desktop/ui
+  app/        `ultron-rs`, the front door kept for the original Python app during the port
   (planned)
   llm/        one `Llm` trait, one module per provider
-  control/    input + screenshots + accessibility, one module per OS
   voice/      Whisper push-to-talk, Gemini Live
   abilities/  WebAssembly sandbox for self-written abilities
-  hands/      MCP server exposing `control` to coding agents
-ui/           HTML/CSS/JS for the island, prompt bar, companion and dashboard (wave 3)
+website/      openhud.ai (Next.js), including the hosted Teach API
 rust/         the port plan: DECISIONS, MAP, GLOSSARY, HANDOFF, research
 ```
 
 ## Request flow
 
-1. A hotkey runs `ultron-rs --prompt`. The front door sends `prompt\n` to the running Ultron over
-   a local socket. If none is running it starts one, guarded by a lock file so there is only ever one.
+1. A hotkey opens the prompt bar. (In the original app, `ultron-rs --prompt` sends `prompt\n` to the running agent over
+   a local socket; if none is running it starts one, guarded by a lock file so there is only ever one.)
 2. The prompt bar sends the text to the **router**. Skills declare patterns; the first unambiguous
    match wins. Opening apps uses fuzzy matching against the installed-apps index.
 3. If nothing matches, or a skill says the request is unclear, the **LLM provider** is asked to
@@ -33,7 +35,7 @@ Everything stays on the machine, in the platform's data and config folders:
 
 | File | Holds |
 | --- | --- |
-| `ultron.db` (SQLite) | timer/stopwatch sessions and segments, memory, tasks |
+| `ultron.db` (SQLite; the name is kept from the original) | timer/stopwatch sessions and segments, memory, tasks |
 | `preferences.json` | UI and behavior settings |
 | `abilities/` | self-written abilities and their data |
 

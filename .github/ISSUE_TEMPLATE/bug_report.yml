@@ -6,7 +6,7 @@ body:
     id: what
     attributes:
       label: What happened
-      description: What you did, what you expected, and what Ultron did instead.
+      description: What you did, what you expected, and what OpenHUD did instead.
     validations:
       required: true
   - type: textarea
@@ -29,11 +29,11 @@ body:
   - type: input
     id: version
     attributes:
-      label: Ultron version
-      description: Output of `ultron-rs --version`, or the commit.
+      label: OpenHUD version
+      description: Output of `openhud --version` (or the app's version in the tray menu), or the commit.
   - type: textarea
     id: logs
     attributes:
       label: Logs
-      description: Relevant lines from the Ultron log. Remove anything personal.
+      description: Relevant lines from `openhud log`. Remove anything personal.
       render: text
