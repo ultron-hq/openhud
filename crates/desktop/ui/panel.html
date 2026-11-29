@@ -1,0 +1,149 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="app.css"><title>OpenHUD panel</title>
+<script src="os.js"></script>
+<style>
+  /* The panel under the menu-bar (or tray) icon: what OpenHUD is doing, the way to ask, the
+     switches, and the kill switch. Graphite glass, one accent. */
+  html, body { background: transparent; }
+  .panel { margin: 6px; border-radius: 14px; background: #17181c; border: 1px solid var(--line-2);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 16px 40px rgba(0, 0, 0, 0.5); overflow: hidden; }
+  :root[data-os="macos"] .panel { background: var(--surface-glass); }
+  header { display: flex; align-items: center; gap: 10px; padding: 14px 14px 12px; }
+  header b { font: 600 14px/1 var(--sans); }
+  header .ver { margin-left: auto; font: 500 10px/1 var(--readout); font-stretch: 87.5%; letter-spacing: 0.06em; color: var(--muted); }
+  .status { display: flex; align-items: center; gap: 8px; padding: 0 14px 12px; color: var(--text-2); font-size: 12px; }
+  .status i { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); flex: none; }
+  .status.off i { background: var(--muted); }
+  .status.stopped i { background: var(--err); }
+  section { padding: 10px 14px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+  .label { font: 500 10px/1 var(--readout); font-stretch: 87.5%; letter-spacing: 0.06em; color: var(--muted); }
+  button { font: 500 13px/1 var(--sans); height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--raised);
+    color: var(--text); cursor: pointer; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); transition: background-color 0.15s var(--ease); }
+  button:hover { background: #35363c; }
+  button:focus-visible { outline: 2px solid var(--line-2); outline-offset: 2px; }
+  .ask { display: flex; align-items: center; justify-content: space-between; width: 100%; color: #121316; border-color: transparent;
+    background: linear-gradient(#ffffff, #e4e5e8); box-shadow: inset 0 1px 0 #fff, 0 2px 8px rgba(0, 0, 0, 0.35); }
+  .ask:hover { background: linear-gradient(#ffffff, #eeeff1); }
+  .ask kbd { color: #4b4d55; border-color: rgba(0, 0, 0, 0.14); background: rgba(0, 0, 0, 0.05); }
+  .hint { font-size: 12px; color: var(--muted); }
+  .seg { display: flex; gap: 4px; flex-wrap: wrap; }
+  .seg button { height: 28px; font-size: 12px; padding: 0 10px; background: transparent; box-shadow: none; color: var(--text-2); }
+  .seg button[aria-pressed="true"] { background: var(--raised); color: var(--text); border-color: transparent; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    --c: var(--accent); --l: 6px; --w: 1.5px;
+    background-image: linear-gradient(var(--c), var(--c)), linear-gradient(var(--c), var(--c)), linear-gradient(var(--c), var(--c)), linear-gradient(var(--c), var(--c)),
+      linear-gradient(var(--c), var(--c)), linear-gradient(var(--c), var(--c)), linear-gradient(var(--c), var(--c)), linear-gradient(var(--c), var(--c));
+    background-position: top left, top left, top right, top right, bottom left, bottom left, bottom right, bottom right;
+    background-size: var(--l) var(--w), var(--w) var(--l), var(--l) var(--w), var(--w) var(--l), var(--l) var(--w), var(--w) var(--l), var(--l) var(--w), var(--w) var(--l);
+    background-repeat: no-repeat; }
+  label.sw { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--text); cursor: pointer; min-height: 28px; }
+  label.sw input { appearance: none; width: 30px; height: 18px; border-radius: 9px; background: rgba(255, 255, 255, 0.14); position: relative; margin: 0; cursor: pointer; flex: none;
+    transition: background-color 0.15s var(--ease); }
+  label.sw input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform 0.15s var(--ease); }
+  label.sw input:checked { background: var(--accent); }
+  label.sw input:checked::after { transform: translateX(12px); }
+  .kill { width: 100%; color: var(--err); }
+  .kill.on { background: rgba(240, 138, 124, 0.14); border-color: rgba(240, 138, 124, 0.4); }
+  .perm { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text-2); }
+  .perm em { font: 500 10px/1 var(--readout); font-stretch: 87.5%; letter-spacing: 0.06em; font-style: normal; color: var(--err); }
+  .perm em.ok { color: var(--ok); }
+  footer { display: flex; gap: 8px; padding: 10px 14px 14px; border-top: 1px solid var(--line); }
+  footer button { flex: 1; background: transparent; box-shadow: none; color: var(--text-2); }
+  footer button:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+  [hidden] { display: none !important; }
+</style></head>
+<body>
+<div class="panel" id="panel">
+  <header>
+    <svg class="mark" viewBox="-32 -32 64 64" aria-hidden="true">
+      <g class="mk-arcs"><path d="M-17.6 -8.8A20 20 0 0 1 -8.8 -17.6"/><path d="M8.8 -17.6A20 20 0 0 1 17.6 -8.8"/><path d="M17.6 8.8A20 20 0 0 1 8.8 17.6"/><path d="M-8.8 17.6A20 20 0 0 1 -17.6 8.8"/></g>
+      <path class="mk-ticks" d="M0 -26v6M0 20v6M-26 0h6M20 0h6"/><circle class="mk-ring" r="11"/><circle class="mk-core" r="4"/>
+    </svg>
+    <b>OpenHUD</b><span class="ver" id="ver"></span>
+  </header>
+  <div class="status" id="status"><i></i><span id="status-text">Ready</span></div>
+
+  <section>
+    <button class="ask" id="ask">Ask OpenHUD <kbd id="key">⌥ Space</kbd></button>
+    <span class="hint" id="hold">Hold the shortcut to talk instead of typing</span>
+  </section>
+
+  <section>
+    <span class="label">WHO ANSWERS</span>
+    <div class="seg" id="who" role="group" aria-label="Who answers"></div>
+  </section>
+
+  <section>
+    <label class="sw">Show OpenHUD by the pointer <input type="checkbox" id="cursor"></label>
+    <label class="sw">Read answers aloud <input type="checkbox" id="voice"></label>
+    <label class="sw">Keep the clock on screen <input type="checkbox" id="island"></label>
+  </section>
+
+  <section id="perms" hidden>
+    <span class="label">PERMISSIONS</span>
+    <div class="perm">Screen Recording <em id="p-screen"></em></div>
+    <div class="perm">Accessibility <em id="p-access"></em></div>
+  </section>
+
+  <section>
+    <button class="kill" id="kill">Stop all AI actions</button>
+  </section>
+
+  <footer><button id="setup">Set up…</button><button id="quit">Quit</button></footer>
+</div>
+<script>
+const { invoke } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
+const $ = (id) => document.getElementById(id);
+let agents = [], chosen = "", live = false;
+
+// the window is as tall as the panel
+function fit() { requestAnimationFrame(() => invoke("fit_panel", { height: $("panel").offsetHeight + 12 })); }
+new ResizeObserver(fit).observe($("panel"));
+
+async function drawWho() {
+  const has = (id) => agents.some((a) => a.id === id && a.status !== "missing");
+  const opts = [["", "Automatic"], ...(has("claude-code") ? [["claude", "Claude Code"]] : []), ...(has("codex") ? [["codex", "Codex"]] : []),
+    ...(live || chosen === "openhud" ? [["openhud", "OpenHUD AI"]] : [])];
+  $("who").innerHTML = opts.map(([v, n]) => `<button type="button" data-v="${v}" aria-pressed="${v === chosen}">${n}</button>`).join("");
+  $("who").querySelectorAll("button").forEach((b) => b.onclick = async () => { chosen = b.dataset.v; await invoke("set_answerer", { name: chosen }); drawWho(); drawStatus(); });
+}
+async function drawStatus() {
+  const stopped = await invoke("kill_switch");
+  const name = await invoke("agent_name");
+  $("status").className = "status" + (stopped ? " stopped" : name ? "" : " off");
+  $("status-text").textContent = stopped ? "Stopped: AI apps can't click or type" : name ? `${name} answers` : "Timers only. Pick an AI below or in Set up";
+  $("kill").textContent = stopped ? "Let AI act again" : "Stop all AI actions";
+  $("kill").classList.toggle("on", stopped);
+}
+async function load() {
+  $("ver").textContent = `v${await invoke("app_version")}`;
+  const key = await invoke("shortcut");
+  if (key) { $("key").textContent = key; $("hold").textContent = `Hold ${key} to talk instead of typing`; }
+  $("cursor").checked = await invoke("cursor_mode");
+  $("voice").checked = await invoke("voice_on");
+  $("island").checked = await invoke("island_mode");
+  chosen = await invoke("answerer");
+  try { live = await invoke("teach_live"); } catch {}
+  drawWho(); drawStatus();
+  if (OS === "macos") {
+    const p = await invoke("permissions");
+    $("perms").hidden = p.screen && p.accessibility;
+    $("p-screen").textContent = p.screen ? "ALLOWED" : "NEEDED"; $("p-screen").className = p.screen ? "ok" : "";
+    $("p-access").textContent = p.accessibility ? "ALLOWED" : "NEEDED"; $("p-access").className = p.accessibility ? "ok" : "";
+  }
+  try { agents = await invoke("agent_list"); drawWho(); } catch {}
+  fit();
+}
+$("ask").onclick = () => { invoke("hide_panel"); invoke("toggle_bar"); };
+$("cursor").onchange = (e) => invoke("set_cursor_on", { on: e.target.checked });
+$("voice").onchange = (e) => invoke("set_voice_on", { on: e.target.checked });
+$("island").onchange = (e) => invoke("set_island_always", { on: e.target.checked });
+$("kill").onclick = async () => { await invoke("set_kill_switch", { on: !(await invoke("kill_switch")) }); drawStatus(); };
+$("setup").onclick = () => { invoke("hide_panel"); invoke("open_setup"); };
+$("quit").onclick = () => invoke("quit_app");
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") invoke("hide_panel"); });
+listen("panel-open", load);
+listen("shortcut-changed", (e) => { $("key").textContent = e.payload; });
+load();
+</script>
+</body></html>

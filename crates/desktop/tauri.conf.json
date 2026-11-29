@@ -73,6 +73,21 @@
         "focus": false,
         "visible": false,
         "visibleOnAllWorkspaces": true
+      },
+      {
+        "label": "panel",
+        "url": "panel.html",
+        "title": "OpenHUD",
+        "width": 312,
+        "height": 480,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "shadow": false,
+        "visible": false,
+        "visibleOnAllWorkspaces": true
       }
     ]
   },

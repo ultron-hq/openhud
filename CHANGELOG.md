@@ -6,6 +6,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- A panel under the menu-bar / tray icon: who answers, ask (with the shortcut), the switches, macOS permissions, a one-click kill switch ("Stop all AI actions"), Set up and Quit. Right-click still shows the plain menu.
+- Follow-ups: the last few exchanges (from the past 15 minutes) go along with a new request, so "and then?" makes sense to your AI.
+- Every display: `screen_info` lists them, and `screenshot` takes a `monitor` to look at one; clicks land on that display. (On Linux a plain screenshot already covers them all.)
 - Push-to-talk: hold the shortcut, speak, let go. Whisper turns it into text on your computer (audio never leaves it; English, French, Arabic and more) and OpenHUD asks your AI. A tap still opens the bar. The voice model (about 140 MB) downloads the first time you talk.
 - When your AI points at something (an agent's highlight, or a Teach step), the companion flies there along a curve, shows "LOOK HERE" with the caption, and flies back when the step ends.
 - Answers appear in a bubble beside the pointer for a few seconds, with soft start and finish sounds; "Read answers aloud" (tray menu) speaks them with the system voice.

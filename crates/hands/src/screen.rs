@@ -163,13 +163,20 @@ fn ring(img: &mut RgbaImage, cx: i32, cy: i32) {
 pub fn shot(max_width: u32, region: Option<(u32, u32, u32, u32)>) -> Result<Vec<u8>, HandsError> {
     let full = crate::overlay::hidden(capture)?;
     let per = input_per_pixel(full.width());
-    let (mx, my) = input::location()
-        .map(|(x, y)| ((x as f64 / per) as i32, (y as f64 / per) as i32))
-        .unwrap_or((-1, -1));
-    let (mut img, ox, oy) = match region {
+    let (img, ox, oy) = match region {
         Some((x0, y0, x1, y1)) => (imageops::crop_imm(&full, x0, y0, x1 - x0, y1 - y0).to_image(), x0 as i32, y0 as i32),
         None => (full, 0, 0),
     };
+    encode(img, ox, oy, 1.0, per, max_width)
+}
+
+/// Shrink to `max_width`, draw the cursor ring, remember how this image maps back to the
+/// screen, and encode. `img` starts at screen pixel (ox, oy) and each of its pixels covers
+/// `k` screen pixels (1, except a Mac screen whose scale differs from the main one).
+fn encode(mut img: RgbaImage, ox: i32, oy: i32, k: f64, per: f64, max_width: u32) -> Result<Vec<u8>, HandsError> {
+    let (mx, my) = input::location()
+        .map(|(x, y)| ((x as f64 / per) as i32, (y as f64 / per) as i32))
+        .unwrap_or((-1, -1));
     let scale = (max_width as f64 / img.width() as f64).min(1.0);
     if scale < 1.0 {
         let (w, h) = (
@@ -180,11 +187,11 @@ pub fn shot(max_width: u32, region: Option<(u32, u32, u32, u32)>) -> Result<Vec<
     }
     ring(
         &mut img,
-        ((mx - ox) as f64 * scale).round() as i32,
-        ((my - oy) as f64 * scale).round() as i32,
+        ((mx - ox) as f64 / k * scale).round() as i32,
+        ((my - oy) as f64 / k * scale).round() as i32,
     );
     *FRAME.lock().unwrap() = Frame {
-        scale: 1.0 / scale,
+        scale: k / scale,
         ox,
         oy,
         width: img.width(),
@@ -196,6 +203,101 @@ pub fn shot(max_width: u32, region: Option<(u32, u32, u32, u32)>) -> Result<Vec<
         .write_image(rgb.as_raw(), rgb.width(), rgb.height(), image::ExtendedColorType::Rgb8)
         .map_err(|e| HandsError::new(format!("Could not encode the screenshot: {e}")))?;
     Ok(png)
+}
+
+/// One display, in screen pixels (the main display's top-left is 0,0).
+#[derive(Debug, Clone, Copy)]
+pub struct Monitor {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+    pub primary: bool,
+}
+
+/// Every display. On Linux (X11) a plain screenshot already covers them all; this lets an
+/// agent look at one at a time.
+#[cfg(target_os = "linux")]
+pub fn monitors() -> Vec<Monitor> {
+    use x11rb::connection::Connection;
+    use x11rb::protocol::randr::ConnectionExt as _;
+    with_x(|conn, n| {
+        let root = conn.setup().roots[n].root;
+        let r = conn
+            .randr_get_monitors(root, true)
+            .map_err(|e| e.to_string())?
+            .reply()
+            .map_err(|e| e.to_string())?;
+        Ok(r.monitors
+            .iter()
+            .map(|m| Monitor {
+                x: m.x as i32,
+                y: m.y as i32,
+                width: m.width as u32,
+                height: m.height as u32,
+                primary: m.primary,
+            })
+            .collect())
+    })
+    .unwrap_or_default()
+}
+
+/// Every display. xcap reports Mac positions and sizes in points; screen pixels use the
+/// main display's scale (what a plain screenshot is measured in).
+#[cfg(not(target_os = "linux"))]
+pub fn monitors() -> Vec<Monitor> {
+    let Ok(all) = xcap::Monitor::all() else { return Vec::new() };
+    let k = if cfg!(target_os = "macos") {
+        all.iter()
+            .find(|m| m.is_primary().unwrap_or(false))
+            .and_then(|m| m.scale_factor().ok())
+            .unwrap_or(1.0) as f64
+    } else {
+        1.0
+    };
+    all.iter()
+        .map(|m| Monitor {
+            x: (m.x().unwrap_or(0) as f64 * k).round() as i32,
+            y: (m.y().unwrap_or(0) as f64 * k).round() as i32,
+            width: (m.width().unwrap_or(0) as f64 * k).round() as u32,
+            height: (m.height().unwrap_or(0) as f64 * k).round() as u32,
+            primary: m.is_primary().unwrap_or(false),
+        })
+        .collect()
+}
+
+/// A screenshot of display `index` (see `monitors`), mapped so clicks land on that display.
+pub fn shot_monitor(max_width: u32, index: usize) -> Result<Vec<u8>, HandsError> {
+    let list = monitors();
+    let m = *list.get(index).ok_or_else(|| {
+        HandsError::new(format!(
+            "There is no display {index}; screen_info lists {} (0 to {}).",
+            list.len(),
+            list.len().saturating_sub(1)
+        ))
+    })?;
+    #[cfg(target_os = "linux")]
+    {
+        let (sw, sh) = screen_size()?;
+        let x1 = (m.x + m.width as i32).min(sw as i32).max(m.x + 1) as u32;
+        let y1 = (m.y + m.height as i32).min(sh as i32).max(m.y + 1) as u32;
+        shot(max_width, Some((m.x.max(0) as u32, m.y.max(0) as u32, x1, y1)))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let fail = |e: &dyn std::fmt::Display| HandsError::new(format!("Screen capture failed ({e})."));
+        let mon = xcap::Monitor::all()
+            .map_err(|e| fail(&e))?
+            .into_iter()
+            .nth(index)
+            .ok_or_else(|| fail(&"display went away"))?;
+        let shot = crate::overlay::hidden(|| mon.capture_image()).map_err(|e| fail(&e))?;
+        let (w, h) = (shot.width(), shot.height());
+        let img = RgbaImage::from_raw(w, h, shot.into_raw()).ok_or_else(|| fail(&"unreadable capture"))?;
+        let k = m.width as f64 / w.max(1) as f64;
+        let per = input_per_pixel(capture()?.width());
+        encode(img, m.x, m.y, k, per, max_width)
+    }
 }
 
 /// A small grayscale capture for "did the screen change?" checks: no cursor ring, our
@@ -234,7 +336,10 @@ pub fn to_screen(x: i32, y: i32) -> Result<(i32, i32), HandsError> {
     let (sw, sh) = screen_size()?;
     let px = (x as f64 * f.scale).round() as i32 + f.ox;
     let py = (y as f64 * f.scale).round() as i32 + f.oy;
-    if px < 0 || py < 0 || px >= sw as i32 || py >= sh as i32 {
+    let on_a_display = monitors()
+        .iter()
+        .any(|m| px >= m.x && py >= m.y && px < m.x + m.width as i32 && py < m.y + m.height as i32);
+    if !on_a_display && (px < 0 || py < 0 || px >= sw as i32 || py >= sh as i32) {
         return Err(HandsError::new(format!(
             "({x},{y}) is outside the screen (last screenshot is {}×{}). Take a fresh screenshot and use its coordinates.",
             f.width, f.height

@@ -45,6 +45,36 @@ impl Clock {
 
 type SessionTracker = Tracker<fn() -> f64, fn() -> f64>;
 
+/// The last few exchanges (when, asked, answered), so a follow-up like "and then?" makes
+/// sense to the AI. Only the last 15 minutes count; older ones are dropped.
+static HISTORY: Mutex<Vec<(f64, String, String)>> = Mutex::new(Vec::new());
+const HISTORY_KEEP: usize = 4;
+const HISTORY_MINUTES: f64 = 15.0;
+
+fn remember(asked: &str, answered: &str) {
+    let mut h = HISTORY.lock().unwrap();
+    h.push((now(), asked.to_string(), answered.chars().take(1200).collect()));
+    let len = h.len();
+    if len > HISTORY_KEEP {
+        h.drain(..len - HISTORY_KEEP);
+    }
+}
+
+/// Recent exchanges, written for the AI, or "" when there are none.
+fn recent_context() -> String {
+    let h = HISTORY.lock().unwrap();
+    let recent: Vec<_> = h.iter().filter(|(t, _, _)| now() - t < HISTORY_MINUTES * 60.0).collect();
+    if recent.is_empty() {
+        return String::new();
+    }
+    let mut out = String::from("Earlier in this conversation (use it only if the new request follows on from it):\n");
+    for (_, q, a) in recent {
+        out.push_str(&format!("- They asked: {q}\n  You answered: {a}\n"));
+    }
+    out.push('\n');
+    out
+}
+
 pub struct App {
     clock: Mutex<Clock>,
     tracker: Mutex<SessionTracker>,
@@ -304,6 +334,7 @@ fn ask(text: String, app: State<'_, App>, handle: AppHandle) -> Request {
             match result {
                 Ok(out) => {
                     cur.status = "done".into();
+                    remember(&cur.prompt, &out);
                     cur.output = out;
                 }
                 Err(e) => {
@@ -736,6 +767,97 @@ fn key_up(app: &AppHandle) {
     }
 }
 
+// ── the panel under the menu-bar / tray icon ──
+
+static PANEL_OPENED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Open the panel under the icon (or near the top right when the icon's spot is unknown),
+/// or close it if it's open.
+fn toggle_panel(app: &AppHandle, icon: Option<(f64, f64, f64, f64)>) {
+    let Some(w) = app.get_webview_window("panel") else { return };
+    if w.is_visible().unwrap_or(false) {
+        let _ = w.hide();
+        return;
+    }
+    PANEL_OPENED.store((now() * 1000.0) as u64, std::sync::atomic::Ordering::Relaxed);
+    let m = icon
+        .and_then(|(x, y, _, _)| app.monitor_from_point(x, y).ok().flatten())
+        .or_else(|| app.primary_monitor().ok().flatten());
+    if let Some(m) = m {
+        let s = m.scale_factor();
+        let (mx, my) = (m.position().x as f64, m.position().y as f64);
+        let (mw, mh) = (m.size().width as f64, m.size().height as f64);
+        let pw = 312.0 * s;
+        let (x, y) = match icon {
+            // under the icon in a top menu bar, above it in a bottom taskbar
+            Some((ix, iy, iw, ih)) => {
+                let x = (ix + iw / 2.0 - pw / 2.0).clamp(mx + 8.0 * s, mx + mw - pw - 8.0 * s);
+                let below = iy < my + mh / 2.0;
+                (x, if below { iy + ih + 4.0 * s } else { iy - 520.0 * s })
+            }
+            None => (mx + mw - pw - 16.0 * s, my + 40.0 * s),
+        };
+        let _ = w.set_position(tauri::PhysicalPosition::new(x as i32, y.max(my) as i32));
+    }
+    let _ = w.show();
+    let _ = w.set_focus();
+    let _ = w.emit("panel-open", ());
+}
+
+#[tauri::command]
+fn hide_panel(app: AppHandle) {
+    if let Some(w) = app.get_webview_window("panel") {
+        let _ = w.hide();
+    }
+}
+
+/// The panel window is exactly as tall as its content.
+#[tauri::command]
+fn fit_panel(app: AppHandle, height: f64) {
+    if let Some(w) = app.get_webview_window("panel") {
+        let _ = w.set_size(tauri::LogicalSize::new(312.0, height.clamp(120.0, 720.0)));
+    }
+}
+
+#[tauri::command]
+fn app_version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
+
+/// The kill switch Hands checks before every action (`openhud stop` / `resume`).
+fn kill_switch_path() -> std::path::PathBuf {
+    hands_log().with_file_name("hands.stop")
+}
+
+#[tauri::command]
+fn kill_switch() -> bool {
+    kill_switch_path().exists()
+}
+
+#[tauri::command]
+fn set_kill_switch(on: bool) -> bool {
+    let path = kill_switch_path();
+    if on {
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::write(&path, "stopped from the OpenHUD panel\n");
+    } else {
+        let _ = std::fs::remove_file(&path);
+    }
+    kill_switch()
+}
+
+#[tauri::command]
+fn open_setup(app: AppHandle) {
+    onboard::show(&app);
+}
+
+#[tauri::command]
+fn quit_app(app: AppHandle) {
+    app.exit(0);
+}
+
 /// When the bar last opened (Unix ms).
 static BAR_OPENED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
@@ -876,7 +998,7 @@ mod agent {
     /// Hand the request to Claude Code, or Codex, with OpenHUD available. `started`
     /// gets the process id so the request can be cancelled.
     pub fn run(text: &str, id: u64, started: impl FnOnce(u32), progress: impl Fn(String)) -> Result<String, String> {
-        let prompt = format!("{BRIEF}\n\n{text}");
+        let prompt = format!("{BRIEF}\n\n{}{text}", super::recent_context());
         let mut answer_file = None;
         // The prompt goes in on stdin, never as an argument: npm installs Claude Code and
         // Codex as .cmd launchers on Windows, which refuse arguments with line breaks.
@@ -1091,6 +1213,13 @@ fn main() {
             set_cursor_on,
             voice_on,
             set_voice_on,
+            hide_panel,
+            fit_panel,
+            app_version,
+            kill_switch,
+            set_kill_switch,
+            open_setup,
+            quit_app,
             onboard::agent_list,
             onboard::connect_agent,
             fit_bar,
@@ -1109,6 +1238,13 @@ fn main() {
             onboard::relaunch
         ])
         .on_window_event(|w, e| {
+            if w.label() == "panel" {
+                if let WindowEvent::Focused(false) = e {
+                    if now() - PANEL_OPENED.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1000.0 > 0.5 {
+                        let _ = w.hide();
+                    }
+                }
+            }
             if w.label() == "bar" {
                 // Clicking elsewhere closes the bar, but not the focus flicker some window
                 // systems send as it appears under the pointer.
@@ -1149,11 +1285,12 @@ fn main() {
 
             let ask_item = MenuItem::with_id(app, "bar", format!("Ask OpenHUD ({hint})"), true, None::<&str>)?;
             let welcome = MenuItem::with_id(app, "welcome", "Set up OpenHUD…", true, None::<&str>)?;
+            let panel_item = MenuItem::with_id(app, "panel", "OpenHUD panel…", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit OpenHUD", true, None::<&str>)?;
             let keep = tauri::menu::CheckMenuItem::with_id(app, "island", "Keep the clock on screen", true, island_always(), None::<&str>)?;
             let buddy = tauri::menu::CheckMenuItem::with_id(app, "cursor", "Show OpenHUD by the pointer", true, cursor_on(), None::<&str>)?;
             let voice = tauri::menu::CheckMenuItem::with_id(app, "voice", "Read answers aloud", true, voice_on(), None::<&str>)?;
-            let menu = Menu::with_items(app, &[&ask_item, &buddy, &voice, &keep, &welcome, &quit])?;
+            let menu = Menu::with_items(app, &[&ask_item, &panel_item, &buddy, &voice, &keep, &welcome, &quit])?;
             app.manage(TrayVoice(voice.clone()));
             app.manage(TrayIsland(keep.clone()));
             app.manage(TrayCursor(buddy.clone()));
@@ -1164,6 +1301,7 @@ fn main() {
                 .on_menu_event(|app, ev| match ev.id().as_ref() {
                     "bar" => toggle(app),
                     "welcome" => onboard::show(app),
+                    "panel" => toggle_panel(app, None),
                     "voice" => {
                         let on = !voice_on();
                         set_voice_on(app.clone(), on);
@@ -1191,17 +1329,24 @@ fn main() {
                 if let Some(icon) = app.default_window_icon() {
                     tray = tray.icon(icon.clone());
                 }
-                tray = tray.show_menu_on_left_click(false).on_tray_icon_event(|tray, ev| {
-                    if let tauri::tray::TrayIconEvent::Click {
-                        button: tauri::tray::MouseButton::Left,
-                        button_state: tauri::tray::MouseButtonState::Up,
-                        ..
-                    } = ev
-                    {
-                        toggle(tray.app_handle());
-                    }
-                });
             }
+            // Click the icon: the panel (status, ask, switches, kill switch). Right-click: the
+            // plain menu. (Linux trays only show the menu; it has an item for the panel.)
+            tray = tray.show_menu_on_left_click(false).on_tray_icon_event(|tray, ev| {
+                if let tauri::tray::TrayIconEvent::Click {
+                    button: tauri::tray::MouseButton::Left,
+                    button_state: tauri::tray::MouseButtonState::Up,
+                    rect,
+                    ..
+                } = ev
+                {
+                    let app = tray.app_handle();
+                    let scale = app.primary_monitor().ok().flatten().map(|m| m.scale_factor()).unwrap_or(1.0);
+                    let p = rect.position.to_physical::<f64>(scale);
+                    let sz = rect.size.to_physical::<f64>(scale);
+                    toggle_panel(app, Some((p.x, p.y, sz.width, sz.height)));
+                }
+            });
             let _tray = tray.build(app)?;
 
             // Is hosted Teach switched on? Ask the bundled hands now and then.
@@ -1335,6 +1480,7 @@ fn main() {
                         match w.trim() {
                             "bar" => toggle(&handle),
                             "welcome" => onboard::show(&handle),
+                            "panel" => toggle_panel(&handle, None),
                             _ => {}
                         }
                     }
@@ -1344,4 +1490,25 @@ fn main() {
         })
         .run(tauri::generate_context!())
         .expect("OpenHUD failed to start");
+}
+
+#[cfg(test)]
+mod memory_tests {
+    use super::*;
+
+    #[test]
+    fn follow_ups_carry_the_last_few_exchanges() {
+        HISTORY.lock().unwrap().clear();
+        assert_eq!(recent_context(), "");
+        for i in 0..6 {
+            remember(&format!("question {i}"), &format!("answer {i}"));
+        }
+        let c = recent_context();
+        // only the last four are kept, oldest first
+        assert!(!c.contains("question 1") && c.contains("question 2") && c.contains("answer 5"));
+        assert!(c.find("question 2").unwrap() < c.find("question 5").unwrap());
+        // anything older than the window is left out
+        HISTORY.lock().unwrap().iter_mut().for_each(|e| e.0 -= HISTORY_MINUTES * 60.0 + 1.0);
+        assert_eq!(recent_context(), "");
+    }
 }

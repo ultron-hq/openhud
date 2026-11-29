@@ -132,8 +132,9 @@ impl Tool {
 fn tools() -> Vec<Tool> {
     let look = |d: bool| opt("look", "boolean", json!(d));
     vec![
-        Tool { name: "screenshot", input: false, description: "Take a screenshot of the desktop (red ring = mouse cursor). Click coordinates are in\nthis image's pixel space. To read small text, pass a region x0,y0,x1,y1 (in *screen*\npixels, see screen_info) and a larger max_width; click coordinates then map to that\nregion automatically.",
-            params: vec![opt("max_width", "integer", json!(1280)), maybe("x0", "integer"), maybe("y0", "integer"), maybe("x1", "integer"), maybe("y1", "integer")] },
+        Tool { name: "screenshot", input: false, description: "Take a screenshot of the desktop (red ring = mouse cursor). Click coordinates are in\nthis image's pixel space. To read small text, pass a region x0,y0,x1,y1 (in *screen*\npixels, see screen_info) and a larger max_width; click coordinates then map to that\nregion automatically. With several displays, pass monitor (an index from screen_info) to
+look at that one; clicks then land on it.",
+            params: vec![opt("max_width", "integer", json!(1280)), maybe("x0", "integer"), maybe("y0", "integer"), maybe("x1", "integer"), maybe("y1", "integer"), maybe("monitor", "integer")] },
         Tool { name: "screen_info", input: false, description: "Screen size, mouse position, active window, and whether input is currently allowed.", params: vec![] },
         Tool { name: "list_windows", input: false, description: "Visible top-level windows: id, title, pid, position and size (screen pixels).", params: vec![opt("limit", "integer", json!(30))] },
         Tool { name: "click", input: true, description: "Click at (x,y) in the last screenshot's coordinates. button: left|right|middle.\ncount: 1-3 (2 = double-click). Returns a fresh screenshot unless look=False.",
@@ -231,6 +232,15 @@ fn call(name: &str, a: &Args) -> Out {
                 _ => None,
             };
             let max_width = a.opt_int("max_width").unwrap_or(1280).clamp(320, 3840) as u32;
+            if let Some(i) = a.opt_int("monitor") {
+                let png = screen::shot_monitor(max_width, i.max(0) as usize)?;
+                let f = screen::frame();
+                let note = format!(
+                    "{}×{} screenshot of display {i} (at screen {},{}). Click coordinates use this image.",
+                    f.width, f.height, f.ox, f.oy
+                );
+                return Ok(vec![Content::Text(note), Content::Png(png)]);
+            }
             let png = screen::shot(max_width, region)?;
             let f = screen::frame();
             let what = match region {
@@ -256,8 +266,15 @@ fn call(name: &str, a: &Args) -> Out {
                     .unwrap_or_default()
             };
             let f = screen::frame();
-            json_out(json!({"screen": [w, h], "mouse": [mouse.0, mouse.1], "active_window": active,
-                "input_enabled": !(log::readonly() || log::stop_path().exists()), "last_screenshot": [f.width, f.height]}))
+            let displays: Vec<Value> = screen::monitors()
+                .iter()
+                .enumerate()
+                .map(|(i, m)| json!({"monitor": i, "x": m.x, "y": m.y, "width": m.width, "height": m.height, "primary": m.primary}))
+                .collect();
+            json_out(
+                json!({"screen": [w, h], "displays": displays, "mouse": [mouse.0, mouse.1], "active_window": active,
+                "input_enabled": !(log::readonly() || log::stop_path().exists()), "last_screenshot": [f.width, f.height]}),
+            )
         }
         "list_windows" => result(json!(desktop::windows(a.opt_int("limit").unwrap_or(30).max(0) as usize))),
         "click" => {
