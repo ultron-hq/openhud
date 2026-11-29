@@ -735,7 +735,13 @@ fn main() {
         Some("teach") if args.iter().any(|a| a == "--status") => teach::status(),
         Some("teach") => {
             // the goal: the words after `teach`, or stdin when there are none (or `-`)
-            let words: Vec<&str> = args.iter().skip_while(|a| *a != "teach").skip(1).filter(|a| !a.starts_with('-')).map(String::as_str).collect();
+            let words: Vec<&str> = args
+                .iter()
+                .skip_while(|a| *a != "teach")
+                .skip(1)
+                .filter(|a| !a.starts_with('-'))
+                .map(String::as_str)
+                .collect();
             let mut goal = words.join(" ");
             if goal.trim().is_empty() {
                 let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut goal);

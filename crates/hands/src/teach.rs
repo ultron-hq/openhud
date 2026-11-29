@@ -28,7 +28,10 @@ const MAX_PNG: usize = 3_000_000;
 /// prints "off" and exits 1 otherwise (or when it can't be reached).
 pub fn status() -> i32 {
     let url = std::env::var("OPENHUD_API").unwrap_or_else(|_| API.into());
-    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(8))).build().into();
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(8)))
+        .build()
+        .into();
     let live = agent
         .get(&url)
         .call()
@@ -85,7 +88,10 @@ fn lesson(goal: &str) -> Result<String, String> {
         if !overlay::highlight(ax, ay, (bx - ax).max(1), (by - ay).max(1), &caption, STEP_WAIT.as_secs_f64()) {
             return Err("On-screen highlights aren't available on this system.".into());
         }
-        eprintln!("step {n}: {caption}{}", if say.is_empty() { String::new() } else { format!(" ({say})") });
+        eprintln!(
+            "step {n}: {caption}{}",
+            if say.is_empty() { String::new() } else { format!(" ({say})") }
+        );
         let done = wait_for_step()?;
         overlay::clear();
         if !done {
@@ -158,7 +164,12 @@ fn device() -> String {
     }
     let part = || {
         let mut h = std::collections::hash_map::RandomState::new().build_hasher();
-        h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
+        h.write_u128(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0),
+        );
         h.write_u32(std::process::id());
         h.finish()
     };

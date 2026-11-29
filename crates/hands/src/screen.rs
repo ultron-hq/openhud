@@ -202,7 +202,9 @@ pub fn shot(max_width: u32, region: Option<(u32, u32, u32, u32)>) -> Result<Vec<
 /// overlays hidden, and the frame used for click mapping left alone.
 pub fn thumb(width: u32) -> Result<image::GrayImage, HandsError> {
     let full = crate::overlay::hidden(capture)?;
-    let h = ((full.height() as f64) * width as f64 / full.width().max(1) as f64).round().max(1.0) as u32;
+    let h = ((full.height() as f64) * width as f64 / full.width().max(1) as f64)
+        .round()
+        .max(1.0) as u32;
     let small = imageops::resize(&full, width, h, imageops::FilterType::Triangle);
     Ok(image::DynamicImage::ImageRgba8(small).to_luma8())
 }

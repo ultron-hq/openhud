@@ -530,7 +530,11 @@ mod agent {
         let codex = || which("codex").map(|p| ("codex", p));
         // OpenHUD AI: when chosen, or as the fallback once the service is switched on
         let live = super::TEACH_LIVE.load(std::sync::atomic::Ordering::Relaxed);
-        let ours = || super::onboard::hands().filter(|_| live || pref == "openhud").map(|p| ("openhud", p));
+        let ours = || {
+            super::onboard::hands()
+                .filter(|_| live || pref == "openhud")
+                .map(|p| ("openhud", p))
+        };
         match pref.as_str() {
             "openhud" => ours().or_else(claude).or_else(codex),
             "codex" => codex().or_else(claude).or_else(ours),
@@ -705,7 +709,11 @@ fn menu_bar_time(c: &Clock) -> String {
         _ => return String::new(),
     };
     let (h, m, s) = (secs / 3600, secs % 3600 / 60, secs % 60);
-    let t = if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m}:{s:02}") };
+    let t = if h > 0 {
+        format!("{h}:{m:02}:{s:02}")
+    } else {
+        format!("{m}:{s:02}")
+    };
     if c.paused_at.is_some() {
         format!("{t} paused")
     } else {
@@ -938,9 +946,12 @@ fn main() {
                             want = cursor_on() && !bar_open;
                             if want != visible {
                                 if want {
+                                    // never take the keyboard from what you're typing in
+                                    let _ = w.set_focusable(false);
                                     let _ = w.show();
                                     std::thread::sleep(std::time::Duration::from_millis(60));
                                     let _ = w.set_ignore_cursor_events(true);
+                                    let _ = w.set_focusable(false);
                                 } else {
                                     let _ = w.hide();
                                 }
@@ -957,8 +968,16 @@ fn main() {
                             continue;
                         }
                         last = (p.x, p.y);
-                        let scale = handle.monitor_from_point(p.x, p.y).ok().flatten().map(|m| m.scale_factor()).unwrap_or(1.0);
-                        let _ = w.set_position(tauri::PhysicalPosition::new((p.x + 14.0 * scale) as i32, (p.y + 14.0 * scale) as i32));
+                        let scale = handle
+                            .monitor_from_point(p.x, p.y)
+                            .ok()
+                            .flatten()
+                            .map(|m| m.scale_factor())
+                            .unwrap_or(1.0);
+                        let _ = w.set_position(tauri::PhysicalPosition::new(
+                            (p.x + 14.0 * scale) as i32,
+                            (p.y + 14.0 * scale) as i32,
+                        ));
                     }
                 });
             }
