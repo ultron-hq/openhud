@@ -32,7 +32,7 @@
   --r: 12px; --r-sm: 6px;
 }
 /* macOS 26 Liquid Glass brings its own depth and contrast: let more of it through */
-:root[data-glass="liquid"] { --surface-glass: rgba(20, 21, 24, 0.38); }
+:root[data-glass="liquid"] { --surface-glass: rgba(20, 21, 24, 0.5); }
 
 * { box-sizing: border-box; margin: 0; }
 html, body { background: transparent; color: var(--text); font-family: var(--sans); -webkit-font-smoothing: antialiased; overflow: hidden; user-select: none; }
@@ -74,7 +74,7 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
 /* the status (macOS): the island only appears while your AI works or teaches */
 .status { display: none; min-width: 0; flex: 1; }
 .status b { display: block; font: 500 13px/16px var(--sans); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.status small { display: block; font: 400 11px/14px var(--sans); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status small { display: block; font: 400 11px/14px var(--sans); color: rgba(255, 255, 255, 0.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .island.answered .status small { color: var(--ok); }
 :root[data-os="macos"] .flip, :root[data-os="macos"] .meta { display: none; }
 :root[data-os="macos"] .status { display: block; }

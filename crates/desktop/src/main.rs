@@ -843,7 +843,7 @@ fn main() {
                             &w,
                             LiquidGlassOptions::new(NSGlassEffectViewStyle::Regular)
                                 .radius(radius)
-                                .tint_color((18, 11, 9, 150)),
+                                .tint_color((14, 15, 18, 200)),
                         );
                         if glass.is_err() {
                             kind = "vibrancy";
