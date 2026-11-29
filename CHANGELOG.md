@@ -14,7 +14,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 - macOS: the island only appears while your AI works or teaches, then fades; nothing stays on screen at rest.
-- A quieter, native look on every OS: graphite glass, the system font, orange only where something is being targeted.
+- A quieter, native look on every OS: graphite glass, the system font, orange only where something is being targeted, and the instrument readouts of openhud.ai (Doto and Martian Mono, bundled).
+- The island shows a live elapsed readout while working; on a Mac it is wider so the task fits.
 - Setup is four short pages, one decision each: what OpenHUD does, permissions (macOS), who answers (only apps you have), and your shortcut.
 
 ## [0.3.4] - 2026-11-28
