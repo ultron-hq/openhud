@@ -5,6 +5,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-11-29
+
+### Added
+- `openhud teach "<goal>"`: a lesson with no AI app installed. OpenHUD's service looks at each screenshot and says where to click; a box and caption show the step, and the next one comes once you've done it. Screenshots are used for that step only and not kept. The app offers it as "OpenHUD AI" as soon as the service is switched on.
+- While a lesson runs, the bar and the island show the step you're on ("Step 2  Click Indicators").
+- macOS: a running timer or stopwatch shows beside the menu-bar icon.
+
+### Changed
+- macOS: the island only appears while your AI works or teaches, then fades; nothing stays on screen at rest.
+- A quieter, native look on every OS: graphite glass, the system font, orange only where something is being targeted.
+- Setup is four short pages, one decision each: what OpenHUD does, permissions (macOS), who answers (only apps you have), and your shortcut.
+
 ## [0.3.4] - 2026-11-28
 
 ### Added

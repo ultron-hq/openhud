@@ -219,7 +219,7 @@ function placeLock() {
 
 // ── who answers, and which apps may use the computer ──
 const NAMES = { "": "Automatic", openhud: "OpenHUD AI", claude: "Claude Code", codex: "Codex" };
-let list = [], chosen = "";
+let list = [], chosen = "", live = false;
 function drawAnswerer() {
   const has = (id) => list.some((a) => a.id === id && a.status !== "missing");
   const opts = [
@@ -227,7 +227,13 @@ function drawAnswerer() {
     ...(has("claude-code") ? [["claude", "Claude Code", "Teaches or does it for you, with your Claude plan"]] : []),
     ...(has("codex") ? [["codex", "Codex", "Teaches or does it for you, with your ChatGPT plan"]] : []),
   ];
-  if (!opts.some(([v]) => v === chosen)) chosen = opts.length > 1 ? (has("claude-code") ? "claude" : "codex") : "openhud";
+  // OpenHUD AI only once the service is switched on (or if it's already the choice)
+  if (!live && chosen !== "openhud") opts.shift();
+  if (!opts.length) {
+    $("answerer").innerHTML = `<p class="note">Install Claude Code or Codex and press Check again. Timers work without one</p>`;
+    return;
+  }
+  if (!opts.some(([v]) => v === chosen)) chosen = has("claude-code") ? "claude" : has("codex") ? "codex" : "openhud";
   $("answerer").innerHTML = opts.map(([v, name, sub]) =>
     `<label class="opt ${v === chosen ? "on target" : ""}"><input type="radio" name="who" value="${v}" ${v === chosen ? "checked" : ""}>`
     + `<span><b>${name}</b><small>${sub}</small></span></label>`).join("");
@@ -340,6 +346,7 @@ async function load() {
   else { $("key-msg").className = "msg err"; $("key-msg").textContent = "Another app already uses the usual shortcuts. Pick one or record another"; }
   $("autostart").checked = state.autostart;
   chosen = await invoke("answerer");
+  try { live = await invoke("teach_live"); } catch {}
   drawKeys();
   show(0);
   loadAgents();

@@ -732,6 +732,7 @@ fn main() {
         Some("stop") => setup::stop(true),
         Some("resume") => setup::stop(false),
         Some("skills") => setup::skills(),
+        Some("teach") if args.iter().any(|a| a == "--status") => teach::status(),
         Some("teach") => {
             // the goal: the words after `teach`, or stdin when there are none (or `-`)
             let words: Vec<&str> = args.iter().skip_while(|a| *a != "teach").skip(1).filter(|a| !a.starts_with('-')).map(String::as_str).collect();

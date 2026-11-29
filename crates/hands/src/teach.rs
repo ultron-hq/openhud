@@ -24,6 +24,22 @@ const CHANGE: f64 = 0.004;
 /// Vercel refuses request bodies over 4.5 MB.
 const MAX_PNG: usize = 3_000_000;
 
+/// `openhud teach --status`: prints "live" and exits 0 when the service is switched on,
+/// prints "off" and exits 1 otherwise (or when it can't be reached).
+pub fn status() -> i32 {
+    let url = std::env::var("OPENHUD_API").unwrap_or_else(|_| API.into());
+    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(8))).build().into();
+    let live = agent
+        .get(&url)
+        .call()
+        .ok()
+        .and_then(|mut r| r.body_mut().read_to_string().ok())
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        .is_some_and(|v| v["live"] == json!(true));
+    println!("{}", if live { "live" } else { "off" });
+    i32::from(!live)
+}
+
 /// Run a lesson; the exit code for the CLI.
 pub fn run(goal: &str) -> i32 {
     let goal = goal.trim();

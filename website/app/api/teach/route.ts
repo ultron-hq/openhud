@@ -46,6 +46,11 @@ const SCHEMA = {
 
 const err = (status: number, error: string) => Response.json({ error }, { status });
 
+/** Whether hosted Teach is switched on, so the app offers OpenHUD AI only when it works. */
+export function GET() {
+  return Response.json({ live: Boolean(process.env.ANTHROPIC_API_KEY) }, { headers: { "Cache-Control": "public, max-age=60" } });
+}
+
 export async function POST(req: Request) {
   if (!process.env.ANTHROPIC_API_KEY) return err(503, "OpenHUD's Teach service isn't switched on yet. Connect Claude Code or Codex in the meantime.");
 

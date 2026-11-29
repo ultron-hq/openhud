@@ -152,6 +152,14 @@ struct Request {
     ended: f64,
 }
 
+/// Whether OpenHUD's hosted Teach is switched on (checked at start and every 30 minutes).
+static TEACH_LIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[tauri::command]
+fn teach_live() -> bool {
+    TEACH_LIVE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
 fn publish(handle: &AppHandle, r: &Request) {
@@ -435,7 +443,9 @@ mod agent {
         let pref = super::saved("desktop-answerer").unwrap_or_default();
         let claude = || which("claude").map(|p| ("claude", p));
         let codex = || which("codex").map(|p| ("codex", p));
-        let ours = || super::onboard::hands().map(|p| ("openhud", p));
+        // OpenHUD AI: when chosen, or as the fallback once the service is switched on
+        let live = super::TEACH_LIVE.load(std::sync::atomic::Ordering::Relaxed);
+        let ours = || super::onboard::hands().filter(|_| live || pref == "openhud").map(|p| ("openhud", p));
         match pref.as_str() {
             "openhud" => ours().or_else(claude).or_else(codex),
             "codex" => codex().or_else(claude).or_else(ours),
@@ -691,6 +701,7 @@ fn main() {
             set_shortcut,
             answerer,
             set_answerer,
+            teach_live,
             onboard::agent_list,
             onboard::connect_agent,
             fit_bar,
@@ -781,6 +792,15 @@ fn main() {
                 });
             }
             let _tray = tray.build(app)?;
+
+            // Is hosted Teach switched on? Ask the bundled hands now and then.
+            std::thread::spawn(|| loop {
+                if let Some(hands) = onboard::hands() {
+                    let live = agent::hidden(hands).args(["teach", "--status"]).status().is_ok_and(|s| s.success());
+                    TEACH_LIVE.store(live, std::sync::atomic::Ordering::Relaxed);
+                }
+                std::thread::sleep(std::time::Duration::from_secs(1800));
+            });
 
             // macOS: the island appears only while your AI works or teaches (and a moment
             // after), and a running timer or stopwatch shows beside the menu-bar icon.
