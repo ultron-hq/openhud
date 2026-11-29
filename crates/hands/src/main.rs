@@ -18,6 +18,7 @@ mod log;
 mod overlay;
 mod screen;
 mod setup;
+mod teach;
 
 use std::io::{BufRead, Write};
 use std::time::{Duration, Instant};
@@ -656,6 +657,18 @@ fn serve_with_overlay() {
     serve();
 }
 
+/// `openhud teach`: on macOS the overlay needs the main thread, so the lesson runs on a
+/// worker thread there.
+fn run_teach(goal: String) -> i32 {
+    #[cfg(target_os = "macos")]
+    if let Some(mtm) = objc2::MainThreadMarker::new() {
+        let lesson = std::thread::spawn(move || teach::run(&goal));
+        overlay::run_main(mtm, || lesson.is_finished());
+        return lesson.join().unwrap_or(1);
+    }
+    teach::run(&goal)
+}
+
 fn main() {
     use std::io::IsTerminal;
     // Exit quietly when the reader goes away (`openhud log | head`) instead of panicking.
@@ -719,6 +732,15 @@ fn main() {
         Some("stop") => setup::stop(true),
         Some("resume") => setup::stop(false),
         Some("skills") => setup::skills(),
+        Some("teach") => {
+            // the goal: the words after `teach`, or stdin when there are none (or `-`)
+            let words: Vec<&str> = args.iter().skip_while(|a| *a != "teach").skip(1).filter(|a| !a.starts_with('-')).map(String::as_str).collect();
+            let mut goal = words.join(" ");
+            if goal.trim().is_empty() {
+                let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut goal);
+            }
+            run_teach(goal)
+        }
         Some("log") => setup::show_log(rest(1).and_then(|n| n.parse().ok()).unwrap_or(20)),
         Some(other) => {
             eprintln!("Unknown command `{other}`.\n\n{}", setup::HELP);

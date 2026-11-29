@@ -198,6 +198,24 @@ pub fn shot(max_width: u32, region: Option<(u32, u32, u32, u32)>) -> Result<Vec<
     Ok(png)
 }
 
+/// A small grayscale capture for "did the screen change?" checks: no cursor ring, our
+/// overlays hidden, and the frame used for click mapping left alone.
+pub fn thumb(width: u32) -> Result<image::GrayImage, HandsError> {
+    let full = crate::overlay::hidden(capture)?;
+    let h = ((full.height() as f64) * width as f64 / full.width().max(1) as f64).round().max(1.0) as u32;
+    let small = imageops::resize(&full, width, h, imageops::FilterType::Triangle);
+    Ok(image::DynamicImage::ImageRgba8(small).to_luma8())
+}
+
+/// The share of pixels (0 to 1) that differ clearly between two thumbnails.
+pub fn changed(a: &image::GrayImage, b: &image::GrayImage) -> f64 {
+    if a.dimensions() != b.dimensions() {
+        return 1.0;
+    }
+    let n = a.pixels().zip(b.pixels()).filter(|(p, q)| p.0[0].abs_diff(q.0[0]) > 24).count();
+    n as f64 / (a.width() * a.height()).max(1) as f64
+}
+
 /// Map a point in the last screenshot to input coordinates, refusing points off screen.
 pub fn to_screen(x: i32, y: i32) -> Result<(i32, i32), HandsError> {
     let f = frame();

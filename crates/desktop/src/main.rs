@@ -101,7 +101,8 @@ fn set_shortcut(app: AppHandle, st: State<'_, App>, key: String) -> Result<Strin
     Ok(label)
 }
 
-/// Which AI answers in the bar: "claude", "codex", or "" for whichever is installed.
+/// Which AI answers in the bar: "claude", "codex", "openhud" (OpenHUD's own Teach
+/// service), or "" for whichever is installed (OpenHUD AI when neither is).
 #[tauri::command]
 fn answerer() -> String {
     saved("desktop-answerer").unwrap_or_default()
@@ -110,7 +111,7 @@ fn answerer() -> String {
 #[tauri::command]
 fn set_answerer(name: String) -> String {
     let name = match name.as_str() {
-        "claude" | "codex" => name,
+        "claude" | "codex" | "openhud" => name,
         _ => String::new(),
     };
     save("desktop-answerer", &name);
@@ -409,22 +410,24 @@ mod agent {
     }
 
     /// The agent the bar uses: the one chosen in the welcome window if it's installed,
-    /// otherwise Claude Code, then Codex.
+    /// otherwise Claude Code, then Codex, then OpenHUD AI (hosted Teach, needs no setup).
     fn pick() -> Option<(&'static str, PathBuf)> {
         let pref = super::saved("desktop-answerer").unwrap_or_default();
         let claude = || which("claude").map(|p| ("claude", p));
         let codex = || which("codex").map(|p| ("codex", p));
-        if pref == "codex" {
-            codex().or_else(claude)
-        } else {
-            claude().or_else(codex)
+        let ours = || super::onboard::hands().map(|p| ("openhud", p));
+        match pref.as_str() {
+            "openhud" => ours().or_else(claude).or_else(codex),
+            "codex" => codex().or_else(claude).or_else(ours),
+            _ => claude().or_else(codex).or_else(ours),
         }
     }
 
     pub fn name() -> &'static str {
         match pick() {
             Some(("claude", _)) => "Claude Code",
-            Some(_) => "Codex",
+            Some(("codex", _)) => "Codex",
+            Some(_) => "OpenHUD AI",
             None => "",
         }
     }
@@ -468,7 +471,30 @@ mod agent {
         // The prompt goes in on stdin, never as an argument: npm installs Claude Code and
         // Codex as .cmd launchers on Windows, which refuse arguments with line breaks.
         let picked = pick();
-        let mut cmd = if let Some(("claude", claude)) = picked.clone() {
+        let mut cmd = if let Some(("openhud", hands)) = picked.clone() {
+            // hosted Teach: the goal alone, no agent brief (the server has its own)
+            let mut c = hidden(hands);
+            c.args(["teach", "-"]);
+            c.stdin(Stdio::piped());
+            let mut child = c.spawn().map_err(|e| e.to_string())?;
+            started(child.id());
+            if let Some(mut stdin) = child.stdin.take() {
+                use std::io::Write;
+                let _ = stdin.write_all(text.as_bytes());
+            }
+            let out = child.wait_with_output().map_err(|e| e.to_string())?;
+            let answer = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            return if out.status.success() && !answer.is_empty() {
+                Ok(answer)
+            } else {
+                Err(String::from_utf8_lossy(&out.stderr)
+                    .lines()
+                    .rev()
+                    .find(|l| !l.trim().is_empty() && !l.starts_with("step "))
+                    .unwrap_or("OpenHUD AI didn't answer.")
+                    .to_string())
+            };
+        } else if let Some(("claude", claude)) = picked.clone() {
             let mut c = hidden(claude);
             c.args(["-p", "--allowedTools", "mcp__openhud"]);
             c

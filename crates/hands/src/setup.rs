@@ -970,6 +970,8 @@ Usage: openhud [command]
   stop                kill switch: refuse every action until `resume`
   resume              turn the kill switch off
   log [n]             the last n actions (default 20)
+  teach \"<goal>\"      a lesson with no AI app: boxes show where to click, you click
+                      (uses OpenHUD's servers; screenshots are not stored)
   skills              (re)install the openhud, openhud-teach and openhud-post skills
   serve               run the MCP server on stdin/stdout (what agents start)
   --version           print the version

@@ -108,9 +108,9 @@
       <div class="acts"><button class="primary" id="connect" disabled>Connect selected</button><button class="ghost" id="refresh">Check again</button></div>
       <p class="msg" id="connect-out"></p>
       <h3>Who answers in the bar</h3>
-      <p class="tip">Timers are answered on the spot; anything else goes to this AI.</p>
+      <p class="tip">Timers are answered on the spot; anything else goes to this AI. OpenHUD AI needs no setup: it teaches you step by step, sending each screenshot to openhud.ai for that step only (never stored).</p>
       <div class="seg" id="answerer" role="group" aria-label="Who answers in the bar">
-        <button type="button" data-v="">Automatic</button><button type="button" data-v="claude">Claude Code</button><button type="button" data-v="codex">Codex</button>
+        <button type="button" data-v="">Automatic</button><button type="button" data-v="claude">Claude Code</button><button type="button" data-v="codex">Codex</button><button type="button" data-v="openhud">OpenHUD AI</button>
       </div>
     </div></li>
 
@@ -225,7 +225,7 @@ async function loadAgents() {
   const sync = () => { $("connect").disabled = !$("agents").querySelector("input:checked:not(:disabled)"); };
   $("agents").querySelectorAll("input").forEach((i) => i.onchange = sync); sync();
   // who answers: only installed ones can be picked
-  const has = { claude: list.some((a) => a.id === "claude-code" && a.status !== "missing"), codex: list.some((a) => a.id === "codex" && a.status !== "missing") };
+  const has = { claude: list.some((a) => a.id === "claude-code" && a.status !== "missing"), codex: list.some((a) => a.id === "codex" && a.status !== "missing"), openhud: true };
   $("answerer").querySelectorAll("button").forEach((b) => b.disabled = b.dataset.v !== "" && !has[b.dataset.v]);
 }
 $("connect").onclick = async () => {
