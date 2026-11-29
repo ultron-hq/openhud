@@ -1,0 +1,42 @@
+# OpenHUD
+
+> OpenHUD is a free desktop app and MCP server that lets AI agents (Claude Code, Codex, Cursor, VS Code, Windsurf, Claude Desktop, Gemini CLI) see your screen, move the mouse, click and type on Windows, macOS and Linux. Its Teach mode highlights each button on your screen with a caption while you do the clicking, so you learn any app. Fair source (FSL-1.1-ALv2), written in Rust.
+
+OpenHUD gives the AI agent you already use "hands" on your real desktop through the Model Context Protocol. The agent works in a loop: take a screenshot (pointer marked with a red ring), do one action, take another screenshot to check it worked. It is not a model and does not need its own API key; it works through the agent's own subscription.
+
+Key facts:
+
+- Platforms: Windows 10 and 11; macOS 12 or later (Apple silicon and Intel); Linux with X11 (Wayland planned).
+- Accuracy: 600 of 600 clicks on target in a public CI benchmark (targets of 8 to 40 px, Windows, two Macs and Linux, 1.0x to 1.5x display scaling).
+- Safety: `openhud stop` is a kill switch that interrupts actions even mid-typing; every action is logged locally; typed text is never stored; actions are rate limited (120 per minute); an orange frame shows while an agent acts; there is no shell tool.
+- macOS: the OpenHUD app holds Screen Recording and Accessibility permission once, and every connected agent works through it.
+- License: FSL-1.1-ALv2. Free for any use except selling a competing product; each release becomes Apache-2.0 after two years.
+- Price: free.
+
+## Install
+
+- macOS: download the app from https://openhud.ai/#download, or `curl -fsSL https://openhud.ai/mac.sh | sh`
+- Windows (PowerShell): `irm https://openhud.ai/install.ps1 | iex`
+- Linux: `curl -fsSL https://openhud.ai/install.sh | sh`
+- Then `openhud setup` connects every agent found on the computer (or `openhud connect claude-code`).
+
+## Skills (Claude Code and Codex)
+
+- `/openhud`: do a task on the computer for me.
+- `/openhud-teach`: show me how, one highlighted step at a time; I click.
+- `/openhud-post`: post something for me (the agent drafts, I approve).
+
+## MCP tools
+
+- Look: `screenshot`, `screen_info`, `list_windows`, `list_apps`
+- Act: `click`, `move_mouse`, `drag`, `scroll`, `type_text`, `key`, `focus_window`, `open_app`, `open_url`
+- Teach: `highlight` (glowing box and caption; clicks nothing)
+- Pace: `wait`
+- Improve: `hands_log`, `hands_feedback`, `hands_report`
+
+## Links
+
+- [Website](https://openhud.ai): overview, demo, benchmark, download
+- [Docs](https://openhud.ai/docs): install, setup and agents, skills, commands, MCP tools, safety, platforms, troubleshooting
+- [Source code](https://github.com/ultron-hq/openhud): GitHub repository, releases and benchmark runs
+- [Discord](https://discord.gg/32uFQ8PUQB): help and early builds

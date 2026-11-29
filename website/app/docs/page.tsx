@@ -7,7 +7,9 @@ import { REPO, getStars } from "@/lib/site";
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
-  title: "Docs · OpenHUD",
+  title: "OpenHUD docs: install, connect Claude Code and Codex, MCP tools",
+  alternates: { canonical: "/docs" },
+  openGraph: { url: "https://openhud.ai/docs", title: "OpenHUD docs", images: [{ url: "/og.png", width: 1200, height: 630 }] },
   description:
     "Install OpenHUD, connect Claude Code, Codex, Cursor and other agents, and use the openhud, openhud-teach and openhud-post skills. Commands, tools, safety and troubleshooting.",
 };

@@ -993,3 +993,10 @@ main pre { overflow-x: hidden; }
 .dl-cli > p { color: var(--text-2); font-size: 14.5px; line-height: 22px; }
 @media (max-width: 960px) { .dl-grid { grid-template-columns: 1fr; } }
 @media (max-width: 720px) { .nav-download { display: none; } }
+
+/* FAQ: plain questions and direct answers (also published as FAQPage data) */
+.faq { border-top: 1px solid var(--line); }
+.faq-list { display: grid; grid-template-columns: 1fr 1fr; gap: 40px 64px; margin: 0; }
+.faq-item h3 { font-size: 19px; line-height: 26px; font-weight: 500; }
+.faq-item dd { margin: 10px 0 0; color: var(--text-2); font-size: 16px; line-height: 25px; max-width: 34rem; }
+@media (max-width: 760px) { .faq-list { grid-template-columns: 1fr; gap: 32px; } }

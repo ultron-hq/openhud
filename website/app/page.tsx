@@ -14,6 +14,66 @@ import { DiscordIcon } from "@/components/DiscordIcon";
 import { REPO, getStars, getRelease, DISCORD } from "@/lib/site";
 import { DownloadButton, DownloadSection } from "@/components/Download";
 import { BENCH } from "@/lib/bench";
+import { FAQ } from "@/lib/faq";
+
+/** Structured data: what OpenHUD is, who makes it, and the questions on this page. */
+function jsonLd(release: { tag: string; date: string } | null) {
+  const site = "https://openhud.ai";
+  return [
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      name: "OpenHUD",
+      url: site,
+      description:
+        "Desktop app and MCP server that lets AI agents such as Claude Code, Codex and Cursor see your screen, click and type, or teach you any app while you click.",
+      applicationCategory: "DeveloperApplication",
+      applicationSubCategory: "AI agent computer use (MCP server)",
+      operatingSystem: "Windows 10, Windows 11, macOS 12+, Linux (X11)",
+      ...(release ? { softwareVersion: release.tag.replace(/^v/, ""), datePublished: release.date } : {}),
+      downloadUrl: `${site}/#download`,
+      installUrl: `${site}/docs#install`,
+      screenshot: `${site}/og.png`,
+      license: "https://fsl.software/FSL-1.1-ALv2.template.md",
+      isAccessibleForFree: true,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+      featureList: [
+        "Screenshots, mouse clicks, typing and scrolling for AI agents",
+        "Teach mode: highlights each step on screen while you click",
+        "Works with Claude Code, Codex, Cursor, VS Code, Windsurf, Claude Desktop and Gemini CLI",
+        "Kill switch, local action log, rate limits",
+        "600/600 clicks on target in a public benchmark",
+      ],
+      sameAs: [REPO, DISCORD, "https://x.com/xcyphrr"],
+      publisher: { "@id": `${site}/#org` },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      "@id": `${site}/#org`,
+      name: "OpenHUD",
+      url: site,
+      logo: `${site}/logo.png`,
+      sameAs: [REPO, DISCORD],
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: "OpenHUD",
+      url: site,
+      publisher: { "@id": `${site}/#org` },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: FAQ.map(({ q, a }) => ({
+        "@type": "Question",
+        name: q,
+        acceptedAnswer: { "@type": "Answer", text: a.replace(/`/g, "") },
+      })),
+    },
+  ];
+}
 
 
 function Keys({ keys }: { keys: string[] }) {
@@ -235,6 +295,20 @@ export default async function Home() {
           <DownloadSection release={release} repo={REPO} />
         </section>
 
+        <section className="faq" id="faq">
+          <div className="section-head">
+            <h2>Questions</h2>
+          </div>
+          <dl className="faq-list">
+            {FAQ.map(({ q, a }) => (
+              <div key={q} className="faq-item">
+                <dt><h3>{q}</h3></dt>
+                <dd>{a.split("`").map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part))}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
         <section className="build">
           <div className="build-inner">
             <h2>Build it with us</h2>
@@ -251,6 +325,11 @@ export default async function Home() {
       </main>
 
       <Footer />
+      <script
+        type="application/ld+json"
+        // eslint-disable-next-line react/no-danger
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(release)).replace(/</g, "\\u003c") }}
+      />
     </>
   );
 }
