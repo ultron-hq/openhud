@@ -5,6 +5,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.7] - 2026-11-29
+
 ### Added
 - A panel under the menu-bar / tray icon: who answers, ask (with the shortcut), the switches, macOS permissions, a one-click kill switch ("Stop all AI actions"), Set up and Quit. Right-click still shows the plain menu.
 - Follow-ups: the last few exchanges (from the past 15 minutes) go along with a new request, so "and then?" makes sense to your AI.

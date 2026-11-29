@@ -4,7 +4,7 @@ members = ["crates/core", "crates/app", "crates/hands", "crates/desktop"]
 
 [workspace.package]
 edition = "2021"
-version = "0.3.6"
+version = "0.3.7"
 license = "FSL-1.1-ALv2"
 repository = "https://github.com/ultron-hq/openhud"
 rust-version = "1.85"
