@@ -3,6 +3,8 @@
 <script src="os.js"></script>
 <style>
   html, body { height: 100%; background: var(--bg); user-select: text; }
+  /* a neutral fall of light from the top, nothing tinted */
+  body { background: radial-gradient(120% 55% at 50% 0%, #24262c 0%, var(--bg) 62%); }
   body { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
   main { min-height: 0; display: grid; }
   [hidden] { display: none !important; }
@@ -11,7 +13,9 @@
   .page { min-height: 0; padding: 48px 40px 24px; display: grid; align-content: start; gap: 24px; overflow-y: auto; }
   :root[data-os="macos"] .page { padding-top: 56px; }
   .head { display: grid; gap: 8px; }
-  h1 { font: 600 22px/28px var(--sans); }
+  h1 { font: 600 24px/30px var(--sans); letter-spacing: -0.015em; }
+  .label { font: 500 11px/1 var(--readout); font-stretch: 87.5%; letter-spacing: 0.06em; color: var(--accent); }
+  .label i { font-style: normal; color: var(--muted); }
   .head p { color: var(--text-2); font-size: 14px; line-height: 20px; max-width: 30rem; }
   .note { color: var(--muted); font-size: 12px; line-height: 18px; }
   .msg { font-size: 12px; line-height: 18px; color: var(--text-2); white-space: pre-wrap; }
@@ -20,7 +24,12 @@
 
   /* footer: where you are, and the way forward */
   .nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 64px; padding: 0 24px; border-top: 1px solid var(--line); }
-  .count { font: 400 12px/1 var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .progress { display: flex; align-items: center; gap: 12px; }
+  .ticks { display: flex; gap: 4px; }
+  .ticks i { width: 20px; height: 2px; border-radius: 1px; background: rgba(255, 255, 255, 0.12); transition: background-color 0.25s var(--ease); }
+  .ticks i.on { background: var(--text); }
+  .ticks i.now { background: var(--accent); }
+  .count { font: 500 11px/1 var(--readout); font-stretch: 87.5%; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
   .nav div { display: flex; gap: 8px; }
 
   button { font: 500 13px/1 var(--sans); height: 32px; padding: 0 16px; border-radius: var(--r-sm); border: 1px solid var(--line-2); background: var(--raised); color: var(--text);
@@ -29,8 +38,12 @@
   button:active { transform: scale(0.98); }
   button:disabled { opacity: 0.4; cursor: default; transform: none; }
   button:focus-visible, .opt:focus-within, .key:focus-visible { outline: 2px solid var(--line-2); outline-offset: 2px; }
-  button.primary { background: var(--text); color: #16171a; border-color: transparent; }
-  button.primary:hover { background: #ffffff; }
+  button { box-shadow: var(--lift); }
+  button.primary { display: inline-flex; align-items: center; gap: 8px; padding: 0 8px 0 16px; color: #121316; border-color: transparent;
+    background: linear-gradient(#ffffff, #e4e5e8); box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.4); }
+  button.primary:hover { background: linear-gradient(#ffffff, #eeeff1); }
+  button.primary kbd { height: 18px; min-width: 18px; color: #4b4d55; border-color: rgba(0, 0, 0, 0.14); background: rgba(0, 0, 0, 0.05); }
+  button.quiet, button.quiet:hover { box-shadow: none; }
   button.quiet { background: none; border-color: transparent; color: var(--text-2); }
   button.quiet:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
 
@@ -43,62 +56,71 @@
       linear-gradient(var(--c), var(--c)) bottom right / var(--l) var(--w), linear-gradient(var(--c), var(--c)) bottom right / var(--w) var(--l);
     background-repeat: no-repeat; }
 
-  /* the moment: a box locking onto a button, the way OpenHUD shows you where to click */
-  .demo { position: relative; height: 188px; border-radius: 12px; background: var(--sunk); border: 1px solid var(--line); overflow: hidden; }
-  .demo .win { position: absolute; inset: 20px 24px 0; border-radius: 8px 8px 0 0; background: #f4f4f2; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
-  .demo .bar-top { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-bottom: 1px solid #e2e2df; }
-  .demo .bar-top i { width: 8px; height: 8px; border-radius: 50%; background: #d4d4d0; }
+  /* the moment: an instrument view of OpenHUD locking onto a button */
+  .demo { position: relative; height: 200px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line-2); box-shadow: var(--lift);
+    background: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px) 0 0 / 12px 12px, var(--sunk); }
+  .demo .hud { position: absolute; font: 500 10px/1 var(--readout); font-stretch: 87.5%; letter-spacing: 0.06em; color: var(--muted); }
+  .demo .win { position: absolute; left: 40px; right: 40px; top: 36px; bottom: -8px; border-radius: 8px; background: #f3f3f1; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06); }
+  .demo .bar-top { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 12px; border-bottom: 1px solid #e1e1de; }
+  .demo .bar-top i { width: 8px; height: 8px; border-radius: 50%; background: #d3d3cf; }
   .demo .tools { display: flex; gap: 8px; padding: 12px; }
-  .demo .tools span { height: 28px; padding: 0 12px; border-radius: 6px; background: #e9e9e6; color: #4a4a48; font: 500 12px/28px var(--sans); }
-  .demo .chart { position: absolute; left: 12px; right: 12px; bottom: 0; height: 72px; }
-  .demo .lock { position: absolute; border-radius: 4px; --c: var(--accent); --l: 12px; --w: 2px; animation: lock 1.1s var(--ease) 0.3s both; }
-  .demo .cap { position: absolute; padding: 6px 8px; border-radius: 6px; background: #16171a; color: #f2f2f4; font: 500 12px/1 var(--sans);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3); animation: cap 0.3s var(--ease) 1.3s both; }
-  @keyframes lock { from { opacity: 0; transform: scale(1.6); } 60% { opacity: 1; } to { opacity: 1; transform: scale(1); } }
-  @keyframes cap { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .demo .tools span { height: 26px; padding: 0 12px; border-radius: 6px; background: #e8e8e5; color: #46464a; font: 500 12px/26px var(--sans); }
+  .demo .chart { position: absolute; left: 12px; right: 12px; bottom: 8px; height: 64px; }
+  .demo .cross { position: absolute; background: var(--accent); opacity: 0.35; animation: fade 0.6s var(--ease) 0.9s both; }
+  .demo .lock { position: absolute; border-radius: 4px; --c: var(--accent); --l: 12px; --w: 2px; animation: lock 0.9s var(--ease) 0.3s both; }
+  .demo .cap { position: absolute; display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 6px; background: #121316; color: #f2f2f4;
+    font: 500 12px/1 var(--sans); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35); animation: rise 0.3s var(--ease) 1.1s both; }
+  .demo .coords { position: absolute; color: var(--accent); animation: fade 0.3s var(--ease) 1.1s both; }
+  .demo .sweep { position: absolute; top: 0; bottom: 0; width: 120px; left: -120px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(255, 122, 47, 0.08), transparent); animation: sweep 1.2s var(--ease) 0.1s both; }
+  @keyframes lock { from { opacity: 0; transform: scale(1.7); } 60% { opacity: 1; } to { opacity: 1; transform: scale(1); } }
+  @keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes sweep { to { left: 100%; } }
   .points { display: grid; gap: 12px; }
-  .points div { display: grid; grid-template-columns: 56px 1fr; gap: 16px; font-size: 13px; line-height: 20px; }
-  .points b { font-weight: 500; }
+  .points { gap: 0; border-top: 1px solid var(--line); }
+  .points div { display: grid; grid-template-columns: 64px 1fr; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13px; line-height: 20px; }
+  .points b { font: 500 11px/20px var(--readout); font-stretch: 87.5%; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); }
   .points span { color: var(--text-2); }
 
   /* choices: who answers, the shortcut */
   .opts { display: grid; gap: 8px; }
   .opt { display: grid; align-items: center; gap: 16px; min-height: 56px; padding: 8px 16px; border-radius: var(--r-sm);
-    border: 1px solid var(--line); background-color: var(--surface); cursor: pointer; transition: background-color 0.15s var(--ease); }
+    border: 1px solid var(--line); background-color: var(--surface); box-shadow: var(--lift); cursor: pointer; transition: background-color 0.15s var(--ease); }
   .opt:hover { background-color: #292a2f; }
   .opt input { position: absolute; opacity: 0; pointer-events: none; }
   .opt b { display: block; font: 500 14px/20px var(--sans); }
   .opt small { display: block; color: var(--text-2); font-size: 12px; line-height: 18px; }
   .opt em { font-style: normal; color: var(--muted); font-size: 12px; }
-  .opt.on { border-color: transparent; background-color: var(--raised); }
+  .opt.on { border-color: transparent; background-color: var(--raised); box-shadow: var(--lift-hi); }
 
   .group { display: grid; gap: 8px; }
   .group h2 { font: 500 13px/20px var(--sans); color: var(--text-2); }
-  .checks { display: grid; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+  .checks { display: grid; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); box-shadow: var(--lift); }
   .check { display: grid; grid-template-columns: 16px 1fr auto; gap: 12px; align-items: center; height: 40px; padding: 0 16px; font-size: 13px; cursor: pointer; }
   .check + .check { border-top: 1px solid var(--line); }
   .check input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
-  .check em { font-style: normal; color: var(--muted); font-size: 12px; }
+  .check em { font: 500 10px/1 var(--readout); font-stretch: 87.5%; letter-spacing: 0.06em; text-transform: uppercase; font-style: normal; color: var(--muted); }
   .check em.ok { color: var(--ok); }
   .row-acts { display: flex; align-items: center; gap: 8px; }
 
   .keys { display: flex; flex-wrap: wrap; gap: 8px; }
-  .key { height: 40px; padding: 0 16px; border-radius: var(--r-sm); border: 1px solid var(--line); background-color: var(--surface); color: var(--text-2);
+  .key { height: 40px; padding: 0 16px; border-radius: var(--r-sm); border: 1px solid var(--line); background-color: var(--surface); box-shadow: var(--lift); color: var(--text-2);
     font: 500 14px/1 var(--sans); cursor: pointer; transition: background-color 0.15s var(--ease); }
   .key:hover { background-color: #292a2f; color: var(--text); }
-  .key[aria-pressed="true"] { border-color: transparent; background-color: var(--raised); color: var(--text); }
-  .key.rec { border-color: transparent; background-color: transparent; color: var(--text-2); }
+  .key[aria-pressed="true"] { border-color: transparent; background-color: var(--raised); box-shadow: var(--lift-hi); color: var(--text); }
+  .key.rec { border-color: transparent; background-color: transparent; box-shadow: none; color: var(--text-2); }
   .key.rec.listening { color: var(--text); }
   label.line { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--text-2); cursor: pointer; }
   label.line input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
 
   /* permissions (macOS) */
-  .perms { display: grid; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+  .perms { display: grid; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); box-shadow: var(--lift); }
   .perm { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; padding: 12px 16px; }
   .perm + .perm { border-top: 1px solid var(--line); }
   .perm b { display: block; font: 500 14px/20px var(--sans); }
   .perm small { display: block; color: var(--text-2); font-size: 12px; line-height: 18px; }
-  .perm .state { font-size: 12px; color: var(--ok); }
+  .perm .state { font: 500 11px/1 var(--readout); font-stretch: 87.5%; letter-spacing: 0.06em; color: var(--ok); }
   .guide { display: grid; gap: 8px; padding: 16px; border-radius: var(--r-sm); background: var(--sunk); border: 1px solid var(--line); font-size: 13px; line-height: 20px; color: var(--text-2); }
   .guide ol { padding-left: 20px; display: grid; gap: 4px; }
   .guide b { color: var(--text); font-weight: 500; }
@@ -113,7 +135,7 @@
 <main id="pages">
   <!-- macOS, run from the download -->
   <section class="page" data-page="move" hidden>
-    <div class="head"><h1>Move OpenHUD to Applications</h1>
+    <div class="head"><span class="label">00 <i>//</i> INSTALL</span><h1>Move OpenHUD to Applications</h1>
       <p>It's running from the download. In Applications it keeps working after updates, and macOS remembers what you allow it to do.</p></div>
     <div class="row-acts"><button class="primary" id="move">Move to Applications</button></div>
     <p class="msg" id="move-out"></p>
@@ -121,15 +143,20 @@
 
   <section class="page" data-page="hello">
     <div class="demo" aria-hidden="true">
+      <span class="hud" style="left:12px;top:12px">LOOK · 1280×720</span>
+      <span class="hud" style="right:12px;top:12px">TEACH MODE</span>
       <div class="win">
         <div class="bar-top"><i></i><i></i><i></i></div>
         <div class="tools"><span>AAPL</span><span>1D</span><span id="d-target">Indicators</span><span>Alerts</span></div>
-        <svg class="chart" viewBox="0 0 400 72" preserveAspectRatio="none"><polyline fill="none" stroke="#9a9a96" stroke-width="1.5" points="0,60 30,52 60,56 90,40 120,44 150,30 180,36 210,22 240,28 270,16 300,24 330,12 360,18 400,6"/></svg>
+        <svg class="chart" viewBox="0 0 400 64" preserveAspectRatio="none"><polyline fill="none" stroke="#9b9b97" stroke-width="1.5" points="0,54 30,46 60,50 90,34 120,38 150,26 180,31 210,18 240,24 270,12 300,20 330,8 360,14 400,4"/></svg>
       </div>
+      <div class="cross" id="d-h"></div><div class="cross" id="d-v"></div>
       <div class="lock target" id="d-lock"></div>
-      <div class="cap" id="d-cap">Click Indicators</div>
+      <div class="cap" id="d-cap">Click Indicators <kbd>01</kbd></div>
+      <span class="hud coords" id="d-xy"></span>
+      <div class="sweep"></div>
     </div>
-    <div class="head"><h1>Your AI can see your screen, and show you where to click</h1>
+    <div class="head"><span class="label">01 <i>//</i> WHAT IT DOES</span><h1>Your AI can see your screen, and show you where to click</h1>
       <p>Ask in plain words. OpenHUD points at each button with a box like this one while you click, or your AI does it for you.</p></div>
     <div class="points">
       <div><b>Teach</b><span>Learn any app one step at a time. You stay on the mouse</span></div>
@@ -140,7 +167,7 @@
 
   <!-- macOS -->
   <section class="page" data-page="perm" hidden>
-    <div class="head"><h1>Allow OpenHUD to see and click</h1>
+    <div class="head"><span class="label">02 <i>//</i> PERMISSIONS</span><h1>Allow OpenHUD to see and click</h1>
       <p>Only OpenHUD needs these. Every AI app works through it, so macOS won't ask again for each one.</p></div>
     <div class="perms">
       <div class="perm" id="p-screen"><div><b>Screen Recording</b><small>So your AI can see the screen</small></div>
@@ -160,7 +187,7 @@
   </section>
 
   <section class="page" data-page="ai">
-    <div class="head"><h1>Who answers when you ask</h1>
+    <div class="head"><span class="label">03 <i>//</i> YOUR AI</span><h1>Who answers when you ask</h1>
       <p>Timers are answered on the spot. Everything else goes to the AI you pick here.</p></div>
     <div class="opts" id="answerer" role="radiogroup" aria-label="Who answers"></div>
     <div class="group" id="connect-group" hidden>
@@ -173,7 +200,7 @@
   </section>
 
   <section class="page" data-page="key">
-    <div class="head"><h1>Your shortcut</h1>
+    <div class="head"><span class="label">04 <i>//</i> SHORTCUT</span><h1>Your shortcut</h1>
       <p>Press it anywhere to ask OpenHUD.</p></div>
     <div class="keys" id="keys" role="group" aria-label="Shortcut"></div>
     <p class="msg" id="key-msg"></p>
@@ -185,7 +212,7 @@
 </main>
 
 <footer class="nav">
-  <span class="count" id="count"></span>
+  <span class="progress"><span class="ticks" id="ticks"></span><span class="count" id="count"></span></span>
   <div><button class="quiet" id="back">Back</button><button class="primary" id="next">Continue</button></div>
 </footer>
 
@@ -200,9 +227,13 @@ let state = {}, pages = [], at = 0;
 function show(i) {
   at = Math.max(0, Math.min(i, pages.length - 1));
   document.querySelectorAll(".page").forEach((p) => p.hidden = p.dataset.page !== pages[at]);
-  $("count").textContent = `${at + 1} of ${pages.length}`;
+  const two = (n) => String(n).padStart(2, "0");
+  $("count").textContent = `${two(at + 1)}/${two(pages.length)}`;
+  $("ticks").innerHTML = pages.map((_, i) => `<i class="${i < at ? "on" : i === at ? "now" : ""}"></i>`).join("");
+  // labels follow the pages actually shown (no gaps when a page is skipped)
+  document.querySelectorAll(".page").forEach((p) => { const l = p.querySelector(".label"); const i = pages.indexOf(p.dataset.page); if (l && i >= 0) l.firstChild.textContent = `${two(i + 1)} `; });
   $("back").hidden = at === 0;
-  $("next").textContent = at === pages.length - 1 ? "Done" : "Continue";
+  $("next").innerHTML = `${at === pages.length - 1 ? "Done" : "Continue"} <kbd>↩</kbd>`;
   if (pages[at] === "hello") placeLock();
 }
 $("back").onclick = () => show(at - 1);
@@ -215,6 +246,14 @@ function placeLock() {
   const lock = $("d-lock"), cap = $("d-cap");
   Object.assign(lock.style, { left: `${t.left - d.left - 6}px`, top: `${t.top - d.top - 6}px`, width: `${t.width + 12}px`, height: `${t.height + 12}px` });
   Object.assign(cap.style, { left: `${t.left - d.left - 6}px`, top: `${t.bottom - d.top + 12}px` });
+  // crosshair lines from the target out to the edges, and its coordinates
+  const cx = t.left - d.left + t.width / 2, cy = t.top - d.top + t.height / 2;
+  Object.assign($("d-h").style, { left: "0", right: `${d.width - (t.left - d.left) + 6}px`, top: `${cy}px`, height: "1px" });
+  Object.assign($("d-v").style, { left: `${cx}px`, top: "0", height: `${t.top - d.top - 6}px`, width: "1px" });
+  $("d-xy").textContent = `LOCK · X ${String(Math.round(cx * 2.4)).padStart(4, "0")}  Y ${String(Math.round(cy * 2.4)).padStart(4, "0")}`;
+  // beside the caption, where the window is calm
+  const c = cap.getBoundingClientRect();
+  Object.assign($("d-xy").style, { left: `${t.left - d.left - 6 + c.width + 12}px`, top: `${t.bottom - d.top + 12 + (c.height - 10) / 2}px` });
 }
 
 // ── who answers, and which apps may use the computer ──
@@ -327,7 +366,7 @@ async function perms() {
   const both = p.screen && p.accessibility;
   $("relaunch-row").hidden = !(asked && !p.screen);
   if (both) { $("guide").hidden = true; invoke("pin_welcome", { on: false }); }
-  if (pages[at] === "perm") $("next").textContent = both ? "Continue" : "Skip for now";
+  if (pages[at] === "perm") $("next").innerHTML = `${both ? "Continue" : "Skip for now"} <kbd>↩</kbd>`;
 }
 
 $("move").onclick = async () => {

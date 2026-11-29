@@ -16,6 +16,7 @@
   <div class="meta"><span id="label"></span><small id="hint">Ctrl+Space</small></div>
   <!-- macOS: shown only while your AI works or teaches (timers live in the menu bar) -->
   <div class="status" aria-live="polite"><b id="s-title"></b><small id="s-sub"></small></div>
+  <span class="readout" id="s-time"></span>
 </div>
 <script>
 const { invoke } = window.__TAURI__.core;
@@ -43,13 +44,17 @@ listen("request", (e) => onRequest(e.payload));
 invoke("request").then(onRequest).catch(() => {});
 invoke("agent_name").then((a) => { agent = a || ""; }).catch(() => {});
 
+let started = 0;
 function status() {
   const s = (title, sub) => { $("s-title").textContent = title; $("s-sub").textContent = sub; };
+  // elapsed, as an instrument would show it: 00:12
+  if (req && req.status === "running") { if (!started) started = Date.now(); const t = Math.floor((Date.now() - started) / 1000); $("s-time").textContent = `${two(Math.floor(t / 60))}:${two(t % 60)}`; }
+  else { started = 0; $("s-time").textContent = req && req.status === "done" ? "DONE" : ""; }
   if (!req) return s("", "");
   if (req.status === "running") {
     if (req.step) {
       const [n, caption] = req.step.split("\t");
-      return s(caption || "Look at the box on your screen", `Teaching · step ${n}`);
+      return s(caption || "Look at the box on your screen", `Teaching · step ${two(+n || 0)}`);
     }
     return s(req.prompt, `${agent || "OpenHUD"} is working`);
   }

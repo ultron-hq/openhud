@@ -4,7 +4,17 @@
    on-screen box). The signature is the HUD target brackets on the selected item.
    <html data-os> (from os.js) follows each OS: macOS system font and glass, Windows 11's
    Segoe UI Variable and 8px corners, Linux's desktop font. */
+/* the brand's instrument faces, as on openhud.ai: Doto (dot matrix) for numerals,
+   Martian Mono for readouts. Bundled, so the app looks the same offline. */
+@font-face { font-family: "Doto"; src: url("fonts/doto.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
+@font-face { font-family: "Martian Mono"; src: url("fonts/martian-mono.woff2") format("woff2"); font-weight: 100 800; font-stretch: 75% 112.5%; font-display: block; }
+
 :root {
+  --display: "Doto", var(--mono);
+  --readout: "Martian Mono", ui-monospace, monospace;
+  /* depth without color: a hairline of light on top, a soft fall of shadow below */
+  --lift: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --lift-hi: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 8px rgba(0, 0, 0, 0.35);
   /* graphite ramp: neutral, a hair cool */
   --bg: #1b1c1f; --surface: #232428; --raised: #2c2d32; --sunk: #16171a;
   --text: #f2f2f4; --text-2: #a8a9b0; --muted: #74757c;
@@ -76,12 +86,18 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
 .status b { display: block; font: 500 13px/16px var(--sans); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .status small { display: block; font: 400 11px/14px var(--sans); color: rgba(255, 255, 255, 0.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .island.answered .status small { color: var(--ok); }
+.readout { display: none; flex: none; font: 500 11px/1 var(--readout); font-stretch: 87.5%; font-variant-numeric: tabular-nums; color: var(--text-2); letter-spacing: 0.02em; }
+:root[data-os="macos"] .readout { display: block; }
+.working .readout { color: var(--accent); }
 :root[data-os="macos"] .flip, :root[data-os="macos"] .meta { display: none; }
 :root[data-os="macos"] .status { display: block; }
 
 /* ── prompt bar ── */
 .bar { position: relative; margin: var(--bar-margin); border-radius: var(--r); background: var(--surface-glass);
   border: 1px solid var(--line-2); overflow: hidden; }
+/* a hairline of light along the top edge, like machined glass */
+.bar::before { content: ""; position: absolute; left: 24px; right: 24px; top: 0; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent); }
 :root:not([data-os="macos"]) .bar { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4); }
 :root[data-os="macos"] .bar { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
 .row { display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 16px; }
@@ -92,7 +108,7 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 16px 52px; }
 .chips[hidden] { display: none; }
 .chip { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.04); color: var(--text-2); font: 400 13px/1 var(--sans); cursor: pointer;
+  background: rgba(255, 255, 255, 0.04); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05); color: var(--text-2); font: 400 13px/1 var(--sans); cursor: pointer;
   transition: background-color 0.15s var(--ease), color 0.15s var(--ease); }
 .chip:hover, .chip:focus-visible { outline: 0; color: var(--text); background: rgba(255, 255, 255, 0.08); }
 .chip:focus-visible { box-shadow: 0 0 0 2px var(--line-2); }
@@ -106,14 +122,14 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; 
 .answer.err { color: var(--err); }
 .answer.muted { color: var(--muted); }
 .step { display: flex; align-items: baseline; gap: 8px; }
-.step em { font: 500 12px/22px var(--mono); font-style: normal; font-variant-numeric: tabular-nums; color: var(--accent); flex: none; }
+.step em { font: 500 11px/22px var(--readout); font-stretch: 87.5%; letter-spacing: 0.02em; font-style: normal; font-variant-numeric: tabular-nums; color: var(--accent); flex: none; }
 .req-foot { display: flex; justify-content: flex-end; padding-top: 8px; }
 .req-foot button { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px 0 12px; background: none; color: var(--text-2);
   border: 1px solid var(--line); border-radius: var(--r-sm); font: 400 13px/1 var(--sans); cursor: pointer; transition: color 0.15s var(--ease), background-color 0.15s var(--ease); }
 .req-foot button:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
 
 .foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 36px; padding: 0 16px; border-top: 1px solid var(--line);
-  background: rgba(0, 0, 0, 0.16); color: var(--muted); font-size: 12px; }
+  background: rgba(0, 0, 0, 0.18); color: var(--muted); font: 400 11px/1 var(--readout); font-stretch: 87.5%; letter-spacing: 0.01em; }
 .foot .via { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .foot .via i { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
 .foot .via.none i { background: var(--muted); }

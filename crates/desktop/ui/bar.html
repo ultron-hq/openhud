@@ -81,7 +81,7 @@ function render(r) {
     // a lesson: the step the person is on, as the island shows it
     const [n, caption] = r.step.split("\t");
     answer.className = "answer";
-    answer.innerHTML = `<div class="step"><em>Step ${esc(n)}</em><span>${esc(caption || "")}</span></div>`;
+    answer.innerHTML = `<div class="step"><em>STEP ${esc(String(n).padStart(2, "0"))}</em><span>${esc(caption || "")}</span></div>`;
   } else if (running) {
     const t0 = Date.now();
     const who = agent || "OpenHUD";
