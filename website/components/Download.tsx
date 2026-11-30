@@ -56,6 +56,34 @@ export function DownloadButton({ release }: { release: Release | null }) {
         {os === "mac-intel" && <> · <a href={DL(FILES.macArm)}>Apple silicon?</a></>}
         {" · "}<a href="#download">Other platforms</a>
       </p>
+      {os.startsWith("mac") && <MacInstall compact />}
+    </div>
+  );
+}
+
+const MAC_LINE = "curl -fsSL https://openhud.ai/mac.sh | sh";
+
+/** OpenHUD isn't signed by Apple yet, so a downloaded .dmg gets "Apple could not verify
+ *  OpenHUD". Installing with this line in Terminal avoids that (curl doesn't flag the
+ *  download); the steps cover the .dmg too. */
+function MacInstall({ compact = false }: { compact?: boolean }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    navigator.clipboard?.writeText(MAC_LINE).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); }, () => {});
+    track("download", { file: "mac.sh", from: compact ? "hero" : "section" });
+  };
+  return (
+    <div className={compact ? "mac-install compact" : "mac-install"}>
+      <p className="mac-install-lead">{compact ? "No security warning: paste this in Terminal instead" : "Easiest on a Mac: paste this in Terminal. It installs OpenHUD into Applications with no security warning"}</p>
+      <div className="mac-install-line">
+        <code>{MAC_LINE}</code>
+        <button type="button" onClick={copy}>{copied ? "Copied" : "Copy"}</button>
+      </div>
+      {!compact && (
+        <p className="mac-install-help">
+          Used the .dmg and macOS says <b>“OpenHUD” Not Opened</b>? Click <b>Done</b>, open <b>System Settings → Privacy &amp; Security</b>, scroll down to “OpenHUD was blocked” and click <b>Open Anyway</b>. You only do this once.
+        </p>
+      )}
     </div>
   );
 }
@@ -80,10 +108,13 @@ export function DownloadSection({ release, repo }: { release: Release | null; re
   return (
     <>
       <div className="dl-grid">
-        {card("macOS", <Apple size={20} strokeWidth={1.6} />, "macOS 12 or later. Drag OpenHUD to Applications, open it, and allow it once.", [
-          { label: "Apple silicon", file: FILES.macArm, primary: true },
-          { label: "Intel", file: FILES.macIntel },
-        ])}
+        <div className="dl-mac">
+          {card("macOS", <Apple size={20} strokeWidth={1.6} />, "macOS 12 or later. Drag OpenHUD to Applications, open it, and allow it once.", [
+            { label: "Apple silicon", file: FILES.macArm, primary: true },
+            { label: "Intel", file: FILES.macIntel },
+          ])}
+          <MacInstall />
+        </div>
         {card("Windows", <Monitor size={20} strokeWidth={1.6} />, "Windows 10 or 11, 64-bit. Run the installer; OpenHUD starts in the tray.", [
           { label: "Installer (.exe)", file: FILES.win, primary: true },
         ])}
