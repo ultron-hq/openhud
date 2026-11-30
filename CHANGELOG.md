@@ -5,6 +5,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.8] - 2026-11-30
+
 ### Changed
 - Faster everywhere, most of all on a Mac: screenshots are JPEG (about a quarter of the size to send at every step) with a quicker resize; the bar asks Claude Code with Sonnet unless you choose another model; and you see what your AI is doing as it happens ("Looking at the screen", "Pointing: Click Indicators") in the bar, by the pointer and in the island, instead of a blank wait.
 - Setup connects your AI apps for you: installed ones are ticked and "Connect and continue" sets them up, showing each one's progress. "Another AI app?" shows the exact MCP config to paste, with a Copy button.
