@@ -624,12 +624,40 @@ mod broker {
         });
     }
 
+    /// The OpenHUD app isn't running: on a Mac with it installed, start it in the background
+    /// and wait for its broker, so the agent works under OpenHUD's permissions instead of
+    /// asking for Terminal's or Cursor's.
+    fn start_app() -> Option<UnixStream> {
+        if !cfg!(target_os = "macos") {
+            return None;
+        }
+        let launched = std::process::Command::new("/usr/bin/open")
+            .args(["-g", "-j", "-b", "ai.openhud.app"])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success());
+        if !launched {
+            return None;
+        }
+        eprintln!("openhud: starting the OpenHUD app");
+        for _ in 0..40 {
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            if let Ok(conn) = UnixStream::connect(socket()) {
+                return Some(conn);
+            }
+        }
+        None
+    }
+
     /// Relay stdin/stdout to a running broker. False when there is none.
     pub fn relay() -> bool {
         if std::env::var_os("OPENHUD_DIRECT").is_some() {
             return false;
         }
-        let Ok(conn) = UnixStream::connect(socket()) else { return false };
+        let Some(conn) = UnixStream::connect(socket()).ok().or_else(start_app) else {
+            return false;
+        };
         let Ok(mut to_broker) = conn.try_clone() else { return false };
         eprintln!("openhud: relaying to the OpenHUD app's broker");
         std::thread::spawn(move || {

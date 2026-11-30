@@ -128,8 +128,13 @@ pub fn screen_size() -> Result<(u32, u32), HandsError> {
         })
         .map_err(|e| HandsError::new(e.0.replace("Screen capture failed", "No display")))
     }
+    // From the display list, not a capture: a 5K Retina grab costs far more than the
+    // answer, and this runs on every screenshot and click.
     #[cfg(not(target_os = "linux"))]
     {
+        if let Some(m) = monitors().into_iter().find(|m| m.primary).filter(|m| m.width > 0 && m.height > 0) {
+            return Ok((m.width, m.height));
+        }
         let img = capture()?;
         Ok((img.width(), img.height()))
     }
@@ -183,8 +188,14 @@ fn encode(mut img: RgbaImage, ox: i32, oy: i32, k: f64, per: f64, max_width: u32
             (img.width() as f64 * scale).round() as u32,
             (img.height() as f64 * scale).round() as u32,
         );
-        // Catmull-Rom keeps small text crisp at a fraction of Lanczos3's cost
-        img = imageops::resize(&img, w, h, imageops::FilterType::CatmullRom);
+        img = if scale <= 0.5 {
+            // A Retina or 4K frame: area averaging is many times faster than a filtered
+            // resize at this ratio and keeps text just as readable
+            imageops::thumbnail(&img, w, h)
+        } else {
+            // Catmull-Rom keeps small text crisp at a fraction of Lanczos3's cost
+            imageops::resize(&img, w, h, imageops::FilterType::CatmullRom)
+        };
     }
     ring(
         &mut img,
@@ -298,7 +309,7 @@ pub fn shot_monitor(max_width: u32, index: usize) -> Result<Vec<u8>, HandsError>
         let (w, h) = (shot.width(), shot.height());
         let img = RgbaImage::from_raw(w, h, shot.into_raw()).ok_or_else(|| fail(&"unreadable capture"))?;
         let k = m.width as f64 / w.max(1) as f64;
-        let per = input_per_pixel(capture()?.width());
+        let per = input_per_pixel(screen_size()?.0);
         encode(img, m.x, m.y, k, per, max_width)
     }
 }

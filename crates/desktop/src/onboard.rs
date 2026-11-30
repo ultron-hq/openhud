@@ -278,6 +278,16 @@ mod tcc {
     pub fn accessibility() -> bool {
         unsafe { AXIsProcessTrusted() }
     }
+    /// Forget OpenHUD's entry for a TCC service ("ScreenCapture", "Accessibility"). An
+    /// unsigned app's signature changes with every update, which leaves the old entry
+    /// switched on in System Settings but ignored; a fresh entry makes the prompt work again.
+    pub fn reset(service: &str) {
+        let _ = std::process::Command::new("/usr/bin/tccutil")
+            .args(["reset", service, "ai.openhud.app"])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
+    }
     pub fn ask_screen() {
         unsafe {
             CGRequestScreenCaptureAccess();
@@ -328,10 +338,25 @@ pub fn permissions() -> Permissions {
 #[tauri::command]
 pub fn request_permission(pane: String) {
     #[cfg(target_os = "macos")]
-    if pane == "screen" {
-        tcc::ask_screen();
-    } else {
-        tcc::ask_accessibility();
+    {
+        let (service, granted) = if pane == "screen" {
+            ("ScreenCapture", tcc::screen())
+        } else {
+            ("Accessibility", tcc::accessibility())
+        };
+        // Once per version and service: a grant missing right after an update is usually a
+        // stale entry from the previous build, so clear it before asking. Only once, because
+        // Screen Recording also reads as missing until the app restarts after a real grant.
+        let mark = format!("tcc-reset-{service}");
+        if !granted && crate::saved(&mark).as_deref() != Some(env!("CARGO_PKG_VERSION")) {
+            tcc::reset(service);
+            crate::save(&mark, env!("CARGO_PKG_VERSION"));
+        }
+        if pane == "screen" {
+            tcc::ask_screen();
+        } else {
+            tcc::ask_accessibility();
+        }
     }
     open_settings(pane);
 }

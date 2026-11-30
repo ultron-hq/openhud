@@ -91,6 +91,29 @@ fn setting(name: &str) -> std::path::PathBuf {
     ultron_core::paths::data_dir().join(name)
 }
 
+/// How hard the agent thinks before acting ("desktop-effort": low, medium, high, or
+/// default to leave the agent's own choice). Low by default: a desktop step needs a quick
+/// look and a click, and a thinking model spends most of its time thinking.
+fn effort() -> Option<String> {
+    match saved("desktop-effort").as_deref() {
+        Some("default") => None,
+        Some(e @ ("low" | "medium" | "high")) => Some(e.to_string()),
+        _ => Some("low".into()),
+    }
+}
+
+/// Older Claude Code builds reject `--effort`; ask once.
+fn claude_has_effort(claude: &std::path::Path) -> bool {
+    static HAS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *HAS.get_or_init(|| {
+        agent::hidden(claude)
+            .arg("--help")
+            .stdin(std::process::Stdio::null())
+            .output()
+            .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("--effort"))
+    })
+}
+
 fn saved(name: &str) -> Option<String> {
     std::fs::read_to_string(setting(name))
         .ok()
@@ -1097,7 +1120,7 @@ mod agent {
             // Stream events so the person sees each step as it happens, and use Sonnet unless
             // they chose another model ("desktop-claude-model"): the bar wants quick answers.
             let model = super::saved("desktop-claude-model").unwrap_or_else(|| "sonnet".into());
-            let mut c = hidden(claude);
+            let mut c = hidden(&claude);
             c.args([
                 "-p",
                 "--output-format",
@@ -1109,6 +1132,12 @@ mod agent {
             if model != "default" {
                 c.args(["--model", &model]);
             }
+            // Thinking is most of the wait on a desktop task; skip it unless asked for.
+            if let Some(effort) = super::effort() {
+                if super::claude_has_effort(&claude) {
+                    c.args(["--effort", &effort]);
+                }
+            }
             c
         } else if let Some((_, codex)) = picked {
             let file = std::env::temp_dir().join(format!("openhud-answer-{}-{id}.txt", std::process::id()));
@@ -1118,10 +1147,11 @@ mod agent {
                 "--skip-git-repo-check",
                 "-c",
                 "mcp_servers.openhud.default_tools_approval_mode=\"approve\"",
-                "-o",
-            ])
-            .arg(&file)
-            .arg("-");
+            ]);
+            if let Some(effort) = super::effort() {
+                c.args(["-c", &format!("model_reasoning_effort=\"{effort}\"")]);
+            }
+            c.args(["-o"]).arg(&file).arg("-");
             answer_file = Some(file);
             c
         } else {
