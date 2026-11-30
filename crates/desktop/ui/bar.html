@@ -83,9 +83,15 @@ function render(r) {
     answer.className = "answer";
     answer.innerHTML = `<div class="step"><em>STEP ${esc(String(n).padStart(2, "0"))}</em><span>${esc(caption || "")}</span></div>`;
   } else if (running) {
-    const t0 = Date.now();
+    const t0 = window.__t0 && current && window.__t0id === r.id ? window.__t0 : Date.now();
+    window.__t0 = t0; window.__t0id = r.id;
     const who = agent || "OpenHUD";
-    const show = () => (answer.textContent = `${who} is working · ${Math.round((Date.now() - t0) / 1000)}s`);
+    const show = () => {
+      const secs = Math.round((Date.now() - t0) / 1000);
+      // what the AI is doing right now (streamed from Claude Code), else just who's working
+      if (r.activity) { answer.className = "answer"; answer.innerHTML = `<div class="step"><em>NOW</em><span>${esc(r.activity)} · ${secs}s</span></div>`; }
+      else answer.textContent = `${who} is working · ${secs}s`;
+    };
     show(); tick = setInterval(show, 1000);
   } else {
     answer.textContent = r.output;

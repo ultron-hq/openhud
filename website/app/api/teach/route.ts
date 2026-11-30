@@ -93,7 +93,8 @@ export async function POST(req: Request) {
         {
           role: "user",
           content: [
-            { type: "image", source: { type: "base64", media_type: "image/png", data: image } },
+            // screenshots are JPEG from v0.3.8 on, PNG before ("/9j/" starts every base64 JPEG)
+            { type: "image", source: { type: "base64", media_type: image.startsWith("/9j/") ? "image/jpeg" : "image/png", data: image } },
             { type: "text", text: `Screenshot: ${width}x${height} pixels.\nGoal: ${goal}\n${history}` },
           ],
         },

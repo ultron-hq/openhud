@@ -183,7 +183,8 @@ fn encode(mut img: RgbaImage, ox: i32, oy: i32, k: f64, per: f64, max_width: u32
             (img.width() as f64 * scale).round() as u32,
             (img.height() as f64 * scale).round() as u32,
         );
-        img = imageops::resize(&img, w, h, imageops::FilterType::Lanczos3);
+        // Catmull-Rom keeps small text crisp at a fraction of Lanczos3's cost
+        img = imageops::resize(&img, w, h, imageops::FilterType::CatmullRom);
     }
     ring(
         &mut img,
@@ -198,11 +199,13 @@ fn encode(mut img: RgbaImage, ox: i32, oy: i32, k: f64, per: f64, max_width: u32
         height: img.height(),
     };
     let rgb = image::DynamicImage::ImageRgba8(img).to_rgb8();
-    let mut png = Vec::new();
-    image::codecs::png::PngEncoder::new(&mut png)
+    // JPEG, not PNG: about five times smaller to send at every step and quicker to encode,
+    // and the model reads it just as well. (Quality 82 keeps text and the cursor ring clean.)
+    let mut jpg = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpg, 82)
         .write_image(rgb.as_raw(), rgb.width(), rgb.height(), image::ExtendedColorType::Rgb8)
         .map_err(|e| HandsError::new(format!("Could not encode the screenshot: {e}")))?;
-    Ok(png)
+    Ok(jpg)
 }
 
 /// One display, in screen pixels (the main display's top-left is 0,0).

@@ -839,10 +839,18 @@ pub fn setup(yes: bool) -> i32 {
 
 /// `openhud agents --json`: what the app's welcome window shows.
 pub fn status_json() -> String {
-    let list: Vec<serde_json::Value> = agents()
-        .into_iter()
-        .map(|a| {
-            let s = match a.status() {
+    // Checking Claude Code or Codex starts its command-line program (a second or more on a
+    // Mac), so check every app at once instead of one after another.
+    let all = agents();
+    let statuses: Vec<Status> = std::thread::scope(|scope| {
+        let handles: Vec<_> = all.iter().map(|a| scope.spawn(move || a.status())).collect();
+        handles.into_iter().map(|h| h.join().unwrap_or(Status::Missing)).collect()
+    });
+    let list: Vec<serde_json::Value> = all
+        .iter()
+        .zip(statuses)
+        .map(|(a, st)| {
+            let s = match st {
                 Status::Missing => "missing",
                 Status::Off => "off",
                 Status::Ours => "connected",

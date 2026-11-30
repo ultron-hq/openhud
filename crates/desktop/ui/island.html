@@ -62,7 +62,7 @@ function status() {
       const [n, caption] = req.step.split("\t");
       return s(caption || "Look at the box on your screen", `Teaching · step ${two(+n || 0)}`);
     }
-    return s(req.prompt, `${agent || "OpenHUD"} is working`);
+    return s(req.prompt, req.activity ? `${agent || "OpenHUD"} · ${req.activity}` : `${agent || "OpenHUD"} is working`);
   }
   const first = (req.output || "").split("\n")[0];
   if (req.status === "error") return s(first || "Something went wrong", "Couldn't finish · click for details");

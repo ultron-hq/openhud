@@ -479,7 +479,7 @@ fn run_tool(tool: &Tool, raw: &Map<String, Value>) -> Value {
                 .map(|c| match c {
                     Content::Text(t) => json!({"type": "text", "text": t}),
                     Content::Png(png) => {
-                        json!({"type": "image", "data": base64::engine::general_purpose::STANDARD.encode(png), "mimeType": "image/png"})
+                        json!({"type": "image", "data": base64::engine::general_purpose::STANDARD.encode(png), "mimeType": "image/jpeg"})
                     }
                 })
                 .collect();

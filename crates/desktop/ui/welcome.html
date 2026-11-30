@@ -102,7 +102,13 @@
   .check input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
   .check em { font: 500 10px/1 var(--readout); font-stretch: 87.5%; letter-spacing: 0.06em; text-transform: uppercase; font-style: normal; color: var(--muted); }
   .check em.ok { color: var(--ok); }
+  .check em.err { color: var(--err); }
   .row-acts { display: flex; align-items: center; gap: 8px; }
+  .other summary { cursor: pointer; font-size: 13px; color: var(--text-2); }
+  .other summary:hover { color: var(--text); }
+  .other[open] { display: grid; gap: 8px; }
+  .other pre { margin: 0; padding: 12px; border-radius: var(--r-sm); background: var(--sunk); border: 1px solid var(--line);
+    font: 400 11.5px/17px var(--readout); font-stretch: 87.5%; color: var(--text-2); white-space: pre-wrap; word-break: break-all; user-select: text; }
 
   .keys { display: flex; flex-wrap: wrap; gap: 8px; }
   .key { height: 40px; padding: 0 16px; border-radius: var(--r-sm); border: 1px solid var(--line); background-color: var(--surface); box-shadow: var(--lift); color: var(--text-2);
@@ -191,12 +197,18 @@
       <p>Timers are answered on the spot. Everything else goes to the AI you pick here.</p></div>
     <div class="opts" id="answerer" role="radiogroup" aria-label="Who answers"></div>
     <div class="group" id="connect-group" hidden>
-      <h2>Let your AI apps use this computer</h2>
+      <h2>Let your AI apps use this computer <span class="note">(ticked ones connect when you press Continue)</span></h2>
       <div class="checks" id="agents"></div>
-      <div class="row-acts"><button id="connect" disabled>Connect selected</button><button class="quiet" id="refresh">Check again</button></div>
+      <div class="row-acts"><button class="quiet" id="refresh">Check again</button></div>
       <p class="msg" id="connect-out"></p>
     </div>
     <p class="note" id="missing"></p>
+    <details class="other" id="other">
+      <summary>Another AI app? Add OpenHUD to it by hand</summary>
+      <p class="note">Paste this into the app's MCP settings (its "mcpServers" list), then restart it.</p>
+      <pre id="mcp-json"></pre>
+      <div class="row-acts"><button id="copy-mcp">Copy</button><span class="msg" id="copied"></span></div>
+    </details>
   </section>
 
   <section class="page" data-page="key">
@@ -237,9 +249,14 @@ function show(i) {
   $("back").hidden = at === 0;
   $("next").innerHTML = `${at === pages.length - 1 ? "Done" : "Continue"} <kbd>↩</kbd>`;
   if (pages[at] === "hello") placeLock();
+  syncNext();
 }
 $("back").onclick = () => show(at - 1);
-$("next").onclick = () => (at === pages.length - 1 ? invoke("finish_onboarding") : show(at + 1));
+$("next").onclick = async () => {
+  // on the AI page, Continue connects the ticked apps first
+  if (pages[at] === "ai" && pending().length && !(await connectPending())) return;
+  at === pages.length - 1 ? invoke("finish_onboarding") : show(at + 1);
+};
 document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.tagName !== "BUTTON" && e.target.tagName !== "INPUT") $("next").click(); });
 
 // the demo box fits its button exactly
@@ -291,20 +308,46 @@ async function loadAgents() {
     return `<label class="check"><input type="checkbox" data-id="${esc(a.id)}" ${can ? "checked" : ""} ${can ? "" : "disabled"}><span>${esc(a.name)}</span><em class="${cls}">${text}</em></label>`;
   }).join("");
   $("missing").textContent = gone.length ? `Also works with ${gone.map((a) => a.name).join(", ")} once installed` : "";
-  const sync = () => { $("connect").disabled = !state.hands || !$("agents").querySelector("input:checked:not(:disabled)"); };
-  $("agents").querySelectorAll("input").forEach((i) => i.onchange = sync); sync();
+  syncNext();
+  $("agents").querySelectorAll("input").forEach((i) => i.onchange = syncNext);
   drawAnswerer();
 }
-$("connect").onclick = async () => {
-  const ids = [...$("agents").querySelectorAll("input:checked:not(:disabled)")].map((i) => i.dataset.id);
-  $("connect").disabled = true;
-  const lines = [];
-  for (const id of ids) {
-    $("connect-out").className = "msg"; $("connect-out").textContent = `Connecting ${id}…`;
-    try { lines.push(await invoke("connect_agent", { id })); } catch (e) { lines.push(String(e)); }
+/** Ticked apps not yet connected (only when OpenHUD's hands are bundled). */
+function pending() {
+  return state.hands ? [...$("agents").querySelectorAll("input:checked:not(:disabled)")] : [];
+}
+/** On the AI page, Continue says what it will do. */
+function syncNext() {
+  if (pages[at] !== "ai") return;
+  const n = pending().length;
+  $("next").innerHTML = `${n ? `Connect ${n === 1 ? "1 app" : `${n} apps`} and continue` : "Continue"} <kbd>↩</kbd>`;
+}
+/** Connect the ticked apps one by one, each row showing how it went. True when all worked. */
+async function connectPending() {
+  let ok = true;
+  $("next").disabled = true;
+  for (const box of pending()) {
+    const tag = box.closest(".check").querySelector("em");
+    tag.className = ""; tag.textContent = "Connecting…";
+    try {
+      await invoke("connect_agent", { id: box.dataset.id });
+      tag.className = "ok"; tag.textContent = "Connected"; box.checked = false; box.disabled = true;
+    } catch (e) {
+      ok = false; tag.className = "err"; tag.textContent = "Didn't work";
+      $("connect-out").className = "msg err"; $("connect-out").textContent = String(e);
+    }
   }
-  $("connect-out").textContent = lines.filter(Boolean).join("\n");
-  loadAgents();
+  $("next").disabled = false;
+  syncNext();
+  return ok;
+}
+// the config for any other MCP app, pointing at the hands bundled with this app
+invoke("hands_path").then((p) => {
+  $("mcp-json").textContent = p ? JSON.stringify({ mcpServers: { openhud: { command: p } } }, null, 2) : "OpenHUD's hands weren't found next to the app. Reinstall OpenHUD.";
+}).catch(() => {});
+$("copy-mcp").onclick = async () => {
+  try { await navigator.clipboard.writeText($("mcp-json").textContent); $("copied").className = "msg ok"; $("copied").textContent = "Copied"; }
+  catch { $("copied").className = "msg"; $("copied").textContent = "Select the text and copy it"; }
 };
 $("refresh").onclick = loadAgents;
 

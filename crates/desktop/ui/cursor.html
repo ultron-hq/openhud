@@ -121,7 +121,7 @@ function draw() {
     const [n, caption] = req.step.split("\t");
     $("t-kind").textContent = `STEP ${two(+n || 0)}`; $("t-text").textContent = caption || "";
   } else if (running) {
-    $("t-kind").textContent = "WORKING"; $("t-text").textContent = agent || "OpenHUD";
+    $("t-kind").textContent = "WORKING"; $("t-text").textContent = req.activity || agent || "OpenHUD";
   } else if (done) {
     $("t-kind").textContent = req.status === "error" ? "STOPPED" : "DONE";
     $("t-text").textContent = (req.output || "").split("\n")[0] || "Open the bar to see";

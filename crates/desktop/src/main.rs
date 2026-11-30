@@ -176,6 +176,8 @@ struct Request {
     output: String,
     /// While a lesson runs: "<n>\t<caption>" for the step on screen
     step: String,
+    /// While an agent works: what it's doing right now, in plain words ("Clicking")
+    activity: String,
     #[serde(skip)]
     pid: Option<u32>,
     /// When an agent request finished (Unix seconds), 0 for local ones
@@ -318,7 +320,11 @@ fn ask(text: String, app: State<'_, App>, handle: AppHandle) -> Request {
                 |step| {
                     let mut slot = state.request.lock().unwrap();
                     if let Some(cur) = slot.as_mut().filter(|c| c.id == id && c.status == "running") {
-                        cur.step = step;
+                        // "@…" is the agent's live activity; anything else is a lesson step
+                        match step.strip_prefix('@') {
+                            Some(a) => cur.activity = a.to_string(),
+                            None => cur.step = step,
+                        }
                         publish(&handle, cur);
                     }
                 },
@@ -330,6 +336,7 @@ fn ask(text: String, app: State<'_, App>, handle: AppHandle) -> Request {
             };
             cur.pid = None;
             cur.step.clear();
+            cur.activity.clear();
             cur.ended = now();
             match result {
                 Ok(out) => {
@@ -576,6 +583,7 @@ fn companion(handle: AppHandle) {
     let mut point: Option<([f64; 4], f64)> = None; // box, until
     let mut flight: Option<Flight> = None;
     let (mut at, mut visible, mut want, mut n) = ((f64::NAN, f64::NAN), false, false, 0u32);
+    let mut scale = f64::NAN;
     loop {
         std::thread::sleep(std::time::Duration::from_millis(16));
         n = n.wrapping_add(1);
@@ -637,12 +645,16 @@ fn companion(handle: AppHandle) {
             continue;
         }
         let Ok(p) = handle.cursor_position() else { continue };
-        let scale = handle
-            .monitor_from_point(p.x, p.y)
-            .ok()
-            .flatten()
-            .map(|m| m.scale_factor())
-            .unwrap_or(1.0);
+        // which display the pointer is on, refreshed twice a second (on a Mac, looking it up
+        // walks every screen, which is too much at 60 frames a second)
+        if n % 30 == 0 || scale.is_nan() {
+            scale = handle
+                .monitor_from_point(p.x, p.y)
+                .ok()
+                .flatten()
+                .map(|m| m.scale_factor())
+                .unwrap_or(1.0);
+        }
         // where it belongs: beside the pointer, or parked at the box's right edge
         let target = match point {
             Some((b, _)) => (b[2] + 8.0 * scale, (b[1] + b[3]) / 2.0 - 16.0 * scale),
@@ -819,6 +831,12 @@ fn fit_panel(app: AppHandle, height: f64) {
     }
 }
 
+/// The bundled hands' path, for pasting into another app's MCP settings.
+#[tauri::command]
+fn hands_path() -> String {
+    onboard::hands().map(|p| p.to_string_lossy().to_string()).unwrap_or_default()
+}
+
 #[tauri::command]
 fn app_version() -> &'static str {
     env!("CARGO_PKG_VERSION")
@@ -987,6 +1005,32 @@ mod agent {
         c
     }
 
+    /// A tool call in plain words, for the live status line.
+    fn describe(name: &serde_json::Value, input: &serde_json::Value) -> String {
+        let tool = name.as_str().unwrap_or("").rsplit("__").next().unwrap_or("");
+        let s = |k: &str| input[k].as_str().unwrap_or("").to_string();
+        match tool {
+            "screenshot" | "screen_info" => "Looking at the screen".into(),
+            "click" => "Clicking".into(),
+            "move_mouse" => "Moving the pointer".into(),
+            "drag" => "Dragging".into(),
+            "scroll" => "Scrolling".into(),
+            "type_text" => "Typing".into(),
+            "key" => format!("Pressing {}", s("keys")),
+            "highlight" if !s("caption").is_empty() => format!("Pointing: {}", s("caption")),
+            "highlight" => "Pointing at it".into(),
+            "open_url" => {
+                let url = s("url");
+                let host = url.split("://").nth(1).unwrap_or(&url).split('/').next().unwrap_or("").to_string();
+                format!("Opening {host}")
+            }
+            "open_app" => format!("Opening {}", s("name")),
+            "focus_window" | "list_windows" => "Finding the window".into(),
+            "wait" => "Waiting for it to load".into(),
+            _ => "Working".into(),
+        }
+    }
+
     /// Kill a request's process and everything it started.
     pub fn kill_tree(pid: u32) {
         #[cfg(windows)]
@@ -1003,6 +1047,7 @@ mod agent {
         // The prompt goes in on stdin, never as an argument: npm installs Claude Code and
         // Codex as .cmd launchers on Windows, which refuse arguments with line breaks.
         let picked = pick();
+        let streaming = matches!(picked, Some(("claude", _)));
         let mut cmd = if let Some(("openhud", hands)) = picked.clone() {
             // hosted Teach: the goal alone, no agent brief (the server has its own)
             let mut c = hidden(hands);
@@ -1049,8 +1094,21 @@ mod agent {
                 Err(last_err)
             };
         } else if let Some(("claude", claude)) = picked.clone() {
+            // Stream events so the person sees each step as it happens, and use Sonnet unless
+            // they chose another model ("desktop-claude-model"): the bar wants quick answers.
+            let model = super::saved("desktop-claude-model").unwrap_or_else(|| "sonnet".into());
             let mut c = hidden(claude);
-            c.args(["-p", "--allowedTools", "mcp__openhud"]);
+            c.args([
+                "-p",
+                "--output-format",
+                "stream-json",
+                "--verbose",
+                "--allowedTools",
+                "mcp__openhud",
+            ]);
+            if model != "default" {
+                c.args(["--model", &model]);
+            }
             c
         } else if let Some((_, codex)) = picked {
             let file = std::env::temp_dir().join(format!("openhud-answer-{}-{id}.txt", std::process::id()));
@@ -1077,20 +1135,50 @@ mod agent {
             let _ = stdin.write_all(prompt.as_bytes());
         }
         // Read both pipes while it runs, so a long answer can't fill one and stall it.
-        let mut out_pipe = child.stdout.take();
-        let reader = std::thread::spawn(move || {
+        let mut err_pipe = child.stderr.take();
+        let err_reader = std::thread::spawn(move || {
             let mut s = String::new();
-            if let Some(p) = out_pipe.as_mut() {
+            if let Some(p) = err_pipe.as_mut() {
                 let _ = p.read_to_string(&mut s);
             }
             s
         });
-        let mut err = String::new();
-        if let Some(mut p) = child.stderr.take() {
-            let _ = p.read_to_string(&mut err);
+        let mut stdout = String::new();
+        let mut streamed: Option<String> = None;
+        if let Some(out) = child.stdout.take() {
+            use std::io::BufRead;
+            for line in std::io::BufReader::new(out).lines().map_while(Result::ok) {
+                if !streaming {
+                    stdout.push_str(&line);
+                    stdout.push('\n');
+                    continue;
+                }
+                // anything that isn't the event stream (an older Claude Code) is the answer itself
+                let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) else {
+                    stdout.push_str(&line);
+                    stdout.push('\n');
+                    continue;
+                };
+                match v["type"].as_str() {
+                    Some("assistant") => {
+                        for c in v["message"]["content"].as_array().into_iter().flatten() {
+                            match c["type"].as_str() {
+                                Some("tool_use") => progress(format!("@{}", describe(&c["name"], &c["input"]))),
+                                Some("text") => progress("@Writing the answer".into()),
+                                _ => {}
+                            }
+                        }
+                    }
+                    Some("result") => streamed = v["result"].as_str().map(str::to_string),
+                    _ => {}
+                }
+            }
         }
         let status = child.wait().map_err(|e| e.to_string())?;
-        let stdout = reader.join().unwrap_or_default();
+        let err = err_reader.join().unwrap_or_default();
+        if let Some(answer) = streamed.filter(|a| !a.trim().is_empty()) {
+            return Ok(answer.trim().to_string());
+        }
         if let Some(file) = answer_file {
             if let Ok(answer) = std::fs::read_to_string(&file) {
                 let _ = std::fs::remove_file(&file);
@@ -1216,6 +1304,7 @@ fn main() {
             hide_panel,
             fit_panel,
             app_version,
+            hands_path,
             kill_switch,
             set_kill_switch,
             open_setup,
