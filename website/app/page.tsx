@@ -1,18 +1,9 @@
-import { Keyboard, Timer, BookMarked, Cpu, Mic, Puzzle, Scale, Monitor, Plug, Star } from "lucide-react";
-import { MaskField } from "@/components/MaskField";
-import { HudOverlay } from "@/components/HudOverlay";
+import { Check } from "lucide-react";
 import { Header } from "@/components/Header";
-import { DemoPlayer } from "@/components/DemoPlayer";
-import { LoopDiagram } from "@/components/LoopDiagram";
-import { LiveTimer } from "@/components/LiveTimer";
-import { KillSwitch } from "@/components/KillSwitch";
-import { InstallBox, Shortcut } from "@/components/InstallBox";
-import { SkillVideo } from "@/components/SkillVideo";
-import { HeroClip } from "@/components/HeroClip";
 import { Footer } from "@/components/Footer";
-import { DiscordIcon } from "@/components/DiscordIcon";
-import { REPO, getStars, getRelease, DISCORD } from "@/lib/site";
+import { ProductDemo } from "@/components/ProductDemo";
 import { DownloadButton, DownloadSection } from "@/components/Download";
+import { REPO, DISCORD, getStars, getRelease } from "@/lib/site";
 import { BENCH } from "@/lib/bench";
 import { FAQ } from "@/lib/faq";
 
@@ -75,259 +66,233 @@ function jsonLd(release: { tag: string; date: string } | null) {
   ];
 }
 
-
-function Keys({ keys }: { keys: string[] }) {
-  return (
-    <span className="keys">
-      {keys.map((k) => (
-        <kbd key={k}>{k}</kbd>
-      ))}
-    </span>
-  );
-}
-
-const APP = [
-  { icon: Keyboard, title: "Prompt bar", body: <>Opens in the middle of the screen on <Shortcut />, or click the clock</> },
-  { icon: Timer, title: "Timers and focus time", body: "Start a timer or stopwatch by asking. The clock counts it down and every session is logged" },
-  { icon: Cpu, title: "Your AI does the rest", body: "Anything else goes to Claude Code or Codex, which can use the computer through OpenHUD" },
-  { icon: BookMarked, title: "Memory", body: "Tell it a fact or a phrase once. It keeps the plans that worked and takes corrections like “no, I meant…”", soon: true },
-  { icon: Mic, title: "Voice", body: "Push to talk with Whisper on your machine, or a live conversation with Gemini", soon: true },
-  { icon: Puzzle, title: "Abilities it writes", body: "Ask for a tool it lacks and it builds one, sandboxed in WebAssembly with only the permissions you grant", soon: true },
+/** Agents OpenHUD connects to, and where setup puts it (real paths from `openhud setup`). */
+const AGENTS = [
+  ["Claude Code", "claude mcp · skills"],
+  ["Codex", "~/.codex/config.toml · skills"],
+  ["Cursor", "~/.cursor/mcp.json"],
+  ["VS Code", "Code/User/mcp.json"],
+  ["Windsurf", "windsurf/mcp_config.json"],
+  ["Claude Desktop", "claude_desktop_config.json"],
+  ["Gemini CLI", "~/.gemini/settings.json"],
+  ["Any MCP client", "stdio · one command"],
 ];
 
-const SKILLS = [
+const MODES = [
   {
-    name: "teach", tag: "/openhud-teach", title: "Show me how",
-    body: "It points at each button on your screen with a glowing box and a caption, waits for you to click, then shows the next step. It never clicks for you",
-    cmd: "/openhud-teach how do I add RSI on TradingView?",
-    video: "/media/teach.mp4", href: undefined, poster: "/media/teach.jpg", alt: "Codex teaching how to add the RSI indicator on TradingView with on-screen highlights",
+    name: "Execute", cmd: "/openhud", title: "Your agent does it",
+    body: "For anything that needs a person at the computer: settings, forms, apps without an API.",
+    points: ["Looks with a screenshot before every action", "Clicks, types, scrolls, drags, opens apps and links", "Checks the result after each step"],
   },
   {
-    name: "post", tag: "/openhud-post", title: "Post it for me",
-    body: "It writes the post, attaches your video, publishes from your own logged-in browser on X or LinkedIn, then checks it went up. No API keys",
-    cmd: "/openhud-post announce v2 on X with ~/demo.mp4",
-    video: "/media/post.mp4", href: undefined, poster: "/media/post.jpg", alt: "Codex writing and publishing a post on X by itself",
+    name: "Guide", cmd: "/openhud-teach", title: "Your agent shows you how",
+    body: "It never clicks. It draws a box and a caption on the control to use next, then waits for you.",
+    points: ["Learn any app on your own screen", "Each step appears once the last one is done", "Highlights are hidden from the agent's own screenshots"],
   },
   {
-    name: "hands", tag: "/openhud", title: "Do it for me",
-    body: "Anything that needs a person at the computer: forms, settings, apps without an API. It looks, acts, and checks every step",
-    cmd: "/openhud rename these 40 files in Finder",
-    video: undefined, href: "#demo", poster: "/media/demo-openhud.jpg", alt: "OpenHUD filling in an expense form from a PDF, in the live demo above",
+    name: "Integrate", cmd: "openhud", title: "Any MCP agent gets hands",
+    body: "One binary that speaks the Model Context Protocol over stdio. Setup adds it to the agents you have.",
+    points: ["18 tools, from screenshot to highlight", "Multi-display aware", "Works with the agent's own model and plan"],
   },
 ];
 
-const SAFETY = [
-  { title: "Your requests only", body: "It acts on what you asked, never on instructions it reads on a screen or a web page" },
-  { title: "One command stops it", body: "A kill switch halts all desktop control at once" },
-  { title: "No passwords", body: "It never types them, and what it types is never logged" },
-  { title: "A record of every action", body: "Each click and keystroke it makes is logged on your machine" },
+const PERMS = [
+  { os: "macOS", need: "Screen Recording and Accessibility, granted once to the OpenHUD app. Microphone only if you use voice." },
+  { os: "Windows", need: "No extra permissions." },
+  { os: "Linux", need: "An X11 session. Wayland doesn't allow screen control by other apps yet." },
 ];
 
-const MODELS = [
-  ["Claude Code CLI", "Your Claude plan, no key", "Default"],
-  ["Codex CLI", "Your ChatGPT plan", ""],
-  ["Ollama, LM Studio, llama.cpp", "Runs on your machine", "Coming"],
-  ["Anthropic, OpenAI, Gemini, OpenRouter", "An API key in your OS keychain", "Coming"],
+const DATA = [
+  { what: "Screenshots", where: "Sent by your AI agent to its own model provider (for example Anthropic or OpenAI), the same way the agent sends your code. OpenHUD doesn't upload them anywhere itself." },
+  { what: "Action log", where: "Every tool call is written to a log on your computer (hands.log.jsonl). Typed text is replaced by its length." },
+  { what: "Voice", where: "Push-to-talk is transcribed on your computer with Whisper. Audio never leaves it." },
+  { what: "OpenHUD AI", where: "An optional hosted Teach mode, not switched on yet. When it is, its screenshots go to openhud.ai for that one step and are not stored." },
 ];
 
 export const revalidate = 3600;
 
 export default async function Home() {
   const [stars, release] = await Promise.all([getStars(), getRelease()]);
+  const fastest = Math.max(...BENCH.rows.map((r) => r.median));
+  const total = BENCH.rows.reduce((n, r) => n + r.hits, 0);
+  const tries = BENCH.rows.length * BENCH.targets;
   return (
     <>
       <Header repo={REPO} stars={stars} />
+      <main id="main">
+        <section className="s-hero">
+          <div className="s-wrap">
+            <h1>Give your AI agent hands.</h1>
+            <p className="s-lead">Let Claude Code, Codex, Cursor and your favorite AI agents see, click and interact with desktop applications.</p>
+            <DownloadButton release={release} repo={REPO} />
+            <div className="s-meta">
+              <span><Check size={14} aria-hidden /> Free to use</span>
+              <span><Check size={14} aria-hidden /> macOS, Windows and Linux</span>
+              <span><Check size={14} aria-hidden /> Source on GitHub</span>
+            </div>
+            <div className="s-hero-media" id="demo">
+              <ProductDemo />
+            </div>
+          </div>
+        </section>
 
-      <main>
-        <section className="hero">
-          <MaskField />
-          <HudOverlay />
-          <div className="hero-inner">
-            <div className="hero-copy">
-              <h1>Let any AI agent use your PC like a human</h1>
-              <p className="lede">
-                OpenHUD is a fair-source desktop agent, free to use at home and at work. Press <Shortcut /> and ask, or give Claude Code, Codex and any MCP agent the mouse and keyboard
+        <section className="s-section" id="integrations">
+          <div className="s-wrap">
+            <div className="s-head">
+              <span className="s-eyebrow">INTEGRATIONS</span>
+              <h2 className="s-h2">Works with the agents you already use</h2>
+              <p className="s-lead">Setup finds them on your computer and asks before adding OpenHUD to each one. Claude Code and Codex also get the Execute and Guide skills.</p>
+            </div>
+            <div className="s-agents">
+              {AGENTS.map(([n, w]) => <div className="s-agent" key={n}><b>{n}</b><span>{w}</span></div>)}
+            </div>
+          </div>
+        </section>
+
+        <section className="s-section" id="modes">
+          <div className="s-wrap">
+            <div className="s-head">
+              <span className="s-eyebrow">THREE MODES</span>
+              <h2 className="s-h2">Do it, show me, or build on it</h2>
+            </div>
+            <div className="s-grid-3">
+              {MODES.map((m) => (
+                <article className="s-card" key={m.name}>
+                  <div className="s-mode"><span className="s-tag live">{m.name.toUpperCase()}</span><code>{m.cmd}</code></div>
+                  <h3>{m.title}</h3>
+                  <p>{m.body}</p>
+                  <ul>{m.points.map((p) => <li key={p}><Check size={14} aria-hidden />{p}</li>)}</ul>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="s-section" id="benchmarks">
+          <div className="s-wrap">
+            <div className="s-head">
+              <span className="s-eyebrow">BENCHMARKS</span>
+              <h2 className="s-h2">{total} of {tries} clicks on target</h2>
+              <p className="s-lead">
+                On real CI desktops, OpenHUD clicks {BENCH.targets} targets of 8 to 40 pixels per system, the way an agent does, and types five scripts. This measures the hands, not how often an agent finishes a task: that depends on the model.
               </p>
-              <div className="hero-cta">
-                <DownloadButton release={release} />
-                <div className="actions">
-                  <a className="btn btn-quiet" href="#demo">See it work</a>
-                  <a className="btn btn-quiet" href={REPO}><Star size={16} strokeWidth={1.8} />Star on GitHub</a>
-                </div>
-              </div>
-              <ul className="facts">
-                <li><Scale size={16} strokeWidth={1.5} aria-hidden="true" />Fair source: free to use, Apache-2.0 after two years</li>
-                <li><Monitor size={16} strokeWidth={1.5} aria-hidden="true" />Windows, macOS and Linux</li>
-                <li><Plug size={16} strokeWidth={1.5} aria-hidden="true" />Works with Claude Code, Codex and MCP</li>
-              </ul>
             </div>
-          </div>
-        </section>
-
-        <HeroClip />
-
-        <section className="demo" id="demo">
-          <div className="section-head">
-            <h2>Your agent asks, OpenHUD clicks</h2>
-            <p>The agent on the left, the screen it drives on the right. Every step is a look, an action and a check, and you see each one. Pick a skill</p>
-            <p className="note">Runs on Windows, macOS and Linux: the OpenHUD app, or only the hands for the AI agent you already use</p>
-          </div>
-          <DemoPlayer />
-        </section>
-
-        <section className="bench" id="bench">
-          <div className="section-head">
-            <h2>Measured, not promised</h2>
-            <p>Every change runs a benchmark on real Windows, macOS and Linux machines: Hands clicks {BENCH.targets} targets of 8 to 40 pixels the way an agent does, and types English, accented text, Arabic, Chinese and emoji</p>
-          </div>
-          <div className="bench-total">
-            <b>{BENCH.rows.reduce((n, r) => n + r.hits, 0)}/{BENCH.rows.length * BENCH.targets}</b>
-            <span>clicks on target, including 8 px icons and scaled HiDPI screens</span>
-          </div>
-          <div className="bench-grid">
-            {BENCH.rows.map((r) => (
-              <div key={r.os} className="bench-card">
-                <p className="bench-os">{r.os}<em>{r.scale}</em></p>
-                <p className="bench-big">{Math.round((r.hits / BENCH.targets) * 100)}%<small> on target</small></p>
-                <p className="bench-row"><span>Median click</span><b>{r.median} ms</b></p>
-                <p className="bench-row"><span>Typing exact</span><b>{r.typing} scripts</b></p>
-              </div>
-            ))}
-          </div>
-          <p className="note">Run of {BENCH.date}. <a href={BENCH.run}>See the run</a> · <a href={`${REPO}/blob/main/tests/e2e/bench.py`}>the benchmark</a>. The one miss so far is emoji on Windows and Linux, being fixed</p>
-        </section>
-
-        <section className="hands" id="hands">
-          <div className="hands-copy">
-            <h2>Hands for your agent</h2>
-            <p>
-              Coding agents read and write files, but they can’t click. OpenHUD is an <a href="https://modelcontextprotocol.io">MCP</a> server that lets them see the screen, move the mouse, click, scroll and type, so anything that needs a person at the computer can be handed off
+            <div className="s-bench">
+              {BENCH.rows.map((r) => (
+                <div className="s-stat" key={r.os}>
+                  <header><b>{r.os}</b><span>{r.scale} scale</span></header>
+                  <div className="s-big">{Math.round((r.hits / BENCH.targets) * 100)}%<small>on target</small></div>
+                  <div className="s-bar" aria-hidden><i style={{ width: `${(r.hits / BENCH.targets) * 100}%` }} /></div>
+                  <div className="s-row"><span>Clicks</span><b>{r.hits}/{BENCH.targets}</b></div>
+                  <div className="s-row"><span>Typing exact</span><b>{r.typing} scripts</b></div>
+                </div>
+              ))}
+            </div>
+            <div className="s-latency">
+              <h3>Median time to execute a click</h3>
+              {BENCH.rows.map((r) => (
+                <div className="s-lat-row" key={r.os}>
+                  <span>{r.os}</span>
+                  <div className="s-bar" aria-hidden><i style={{ width: `${(r.median / fastest) * 100}%` }} /></div>
+                  <b>{r.median} ms</b>
+                </div>
+              ))}
+            </div>
+            <p className="s-note" style={{ marginTop: 16 }}>
+              Run of {BENCH.date}. <a href={BENCH.run}>See the run</a> · <a href={`${REPO}/blob/main/tests/e2e/bench.py`}>Benchmark source and method</a>. The one miss so far is emoji typing on Windows and Linux.
             </p>
-            <pre><code><span className="c"># 1. install, then answer the setup</span>{"\n"}curl -fsSL https://openhud.ai/install.sh | sh{"\n"}<span className="c"># 2. ask your agent</span>{"\n"}"Use openhud to book the 7pm table on OpenTable"{"\n"}<span className="c"># stop it any time</span>{"\n"}openhud stop</code></pre>
-            <p className="note">One Rust binary for Windows, macOS and Linux. Setup finds Claude Code, Codex, Cursor, VS Code, Windsurf, Claude Desktop and Gemini CLI and connects each one</p>
           </div>
-          <LoopDiagram />
-          <ol className="steps">
-            <li><span className="step-n">01</span><b>Look</b><p>A screenshot of the screen, with the cursor marked by a red ring</p></li>
-            <li><span className="step-n">02</span><b>Act</b><p>A click, keystroke or scroll, at exact control positions from the accessibility tree when the app exposes them</p></li>
-            <li><span className="step-n">03</span><b>Check</b><p>Another look. It moves on only when the screen shows the step worked</p></li>
-          </ol>
         </section>
 
-        <section className="skills" id="skills">
-          <div className="section-head">
-            <h2>Three skills, one sentence each</h2>
-            <p>Setup adds them to Claude Code and Codex. Type the slash command, say what you want, and watch it happen on your own screen</p>
-          </div>
-          <div className="skill-grid">
-            {SKILLS.map((k) => (
-              <article key={k.name} className="skill">
-                <SkillVideo src={k.video} poster={k.poster} alt={k.alt} href={k.href} />
-                <div className="skill-body">
-                  <p className="skill-tag">{k.tag}</p>
-                  <h3>{k.title}</h3>
-                  <p>{k.body}</p>
-                  <code className="skill-cmd">{k.cmd}</code>
-                </div>
-              </article>
-            ))}
-          </div>
-          <p className="note">Recorded on a real desktop, sped up to fit. <a href="/docs#skills">How the skills work</a></p>
-        </section>
-
-        <section className="app" id="app">
-          <div className="app-visual" aria-hidden="true">
-            <LiveTimer />
-            <div className="promptbar">
-              <img src="/logo.svg" alt="" width={20} height={20} />
-              <span>start a 25 minute timer</span>
-              <Keys keys={["Enter"]} />
+        <section className="s-section" id="developers">
+          <div className="s-wrap">
+            <div className="s-head">
+              <span className="s-eyebrow">DEVELOPERS</span>
+              <h2 className="s-h2">From install to your first desktop task</h2>
+              <p className="s-lead">Three steps. The full guide, every command and all 18 tools are in the <a href="/docs">docs</a>.</p>
             </div>
-          </div>
-          <div>
-            <h2>OpenHUD, the app</h2>
-            <p className="intro">A flip clock that lives at the top of your screen and answers when you talk to it</p>
-            <ul className="rows">
-              {APP.map(({ icon: Icon, title, body, soon }) => (
-                <li key={title}>
-                  <Icon size={18} strokeWidth={1.5} aria-hidden="true" />
-                  <div><b>{title}{soon && <em className="soon">Coming</em>}</b><p>{body}</p></div>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        <section className="models">
-          <div className="models-head">
-            <h2>Bring the model you already pay for</h2>
-            <p className="intro">OpenHUD works with the AI apps you already have. Claude Code and Codex today, local models and API keys next</p>
-          </div>
-          <ul className="providers">
-            {MODELS.map(([p, n, tag]) => (
-              <li key={p} className={tag === "Default" ? "provider provider-default" : "provider"}>
-                <b>{p}</b>
-                <span>{n}</span>
-                {tag && <em>{tag}</em>}
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="safety" id="safety">
-          <KillSwitch />
-          <div>
-            <h2>You stay in charge</h2>
-            <ul>
-              {SAFETY.map((s) => (
-                <li key={s.title}><b>{s.title}</b><p>{s.body}</p></li>
-              ))}
-            </ul>
-            <pre className="stop-cmd"><code><span className="c"># the real kill switch</span>{"\n"}openhud stop{"\n"}<span className="c"># and what it did</span>{"\n"}openhud log</code></pre>
-          </div>
-        </section>
-
-        <section className="download" id="download">
-          <div className="section-head">
-            <h2>Download OpenHUD</h2>
-            <p>The app: the island, the prompt bar, and the hands every AI agent on your computer can use. Free, for macOS, Windows and Linux</p>
-          </div>
-          <DownloadSection release={release} repo={REPO} />
-        </section>
-
-        <section className="faq" id="faq">
-          <div className="section-head">
-            <h2>Questions</h2>
-          </div>
-          <dl className="faq-list">
-            {FAQ.map(({ q, a }) => (
-              <div key={q} className="faq-item">
-                <dt><h3>{q}</h3></dt>
-                <dd>{a.split("`").map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part))}</dd>
+            <div className="s-grid-2" style={{ alignItems: "start" }}>
+              <div className="s-steps">
+                <div className="s-step"><div><h3>Install</h3><p>The app (recommended on a Mac), or only the engine from a terminal.</p><div className="s-code"><code>curl -fsSL https://openhud.ai/install.sh | sh</code></div></div></div>
+                <div className="s-step"><div><h3>Connect your agents</h3><p>Setup finds Claude Code, Codex, Cursor and the rest, and asks before changing each one.</p><div className="s-code"><code>openhud setup</code></div></div></div>
+                <div className="s-step"><div><h3>Ask for something on screen</h3><p>In your agent, ask for a task that needs the desktop. It looks, acts and checks each step.</p><div className="s-code"><code>&gt; open System Settings and turn on dark mode</code></div></div></div>
               </div>
-            ))}
-          </dl>
+              <div className="s-table">
+                <table className="s-compare">
+                  <thead><tr><th></th><th>Desktop app</th><th>Engine only</th></tr></thead>
+                  <tbody>
+                    <tr><td>What it is</td><td>An app with the engine inside: prompt bar, pointer companion, voice</td><td>The <code className="s-mono">openhud</code> MCP binary</td></tr>
+                    <tr><td>For</td><td>Anyone; asking by shortcut or voice</td><td>Developers using an agent in a terminal or editor</td></tr>
+                    <tr><td>macOS</td><td>Recommended: permissions are granted once to the app</td><td>Agents relay through the app if it&apos;s running</td></tr>
+                    <tr><td>Linux</td><td colSpan={2}>Needs an X11 session (Xorg). Wayland support is planned</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
         </section>
 
-        <section className="build">
-          <div className="build-inner">
-            <h2>Build it with us</h2>
-            <p>Fair source (FSL-1.1-ALv2): use it for anything except selling a competing product, and every release turns Apache-2.0 after two years. Written in Rust with a Tauri interface. Every piece of the rewrite is checked against the original app before it ships, and the open pieces are listed as issues</p>
-            <pre><code>git clone {REPO}{"\n"}cd openhud && cargo build --release{"\n"}./target/release/openhud doctor</code></pre>
-            <div className="actions">
-              <a className="btn btn-primary" href={`${REPO}/issues`}>Pick an issue</a>
-              <a className="btn btn-quiet" href={`${REPO}/blob/main/CONTRIBUTING.md`}>Contributing guide</a>
-              <a className="btn btn-quiet" href={DISCORD}><DiscordIcon size={16} />Join the Discord</a>
+        <section className="s-section" id="safety">
+          <div className="s-wrap">
+            <div className="s-head">
+              <span className="s-eyebrow">SAFETY AND PRIVACY</span>
+              <h2 className="s-h2">You stay in control of your computer</h2>
             </div>
-            <p className="build-note">On Discord: what's coming next, early builds, and help setting it up</p>
+            <div className="s-stop">
+              <div>
+                <h3>Emergency stop</h3>
+                <p>One command, or the button in the OpenHUD menu, refuses every click and keystroke at once, including one already typing.</p>
+              </div>
+              <div className="s-code"><code>openhud stop</code></div>
+            </div>
+            <div className="s-grid-2">
+              <div className="s-card">
+                <h3>Permissions, and why</h3>
+                <div style={{ display: "grid", gap: 16, marginTop: 16 }}>
+                  {PERMS.map((p) => <div className="s-perm" key={p.os}><b>{p.os}</b><span>{p.need}</span></div>)}
+                </div>
+              </div>
+              <div className="s-card">
+                <h3>Where your data goes</h3>
+                <div style={{ display: "grid", gap: 16, marginTop: 16 }}>
+                  {DATA.map((d) => <div className="s-perm" key={d.what}><b>{d.what}</b><span>{d.where}</span></div>)}
+                </div>
+              </div>
+            </div>
+            <p className="s-note" style={{ marginTop: 16, maxWidth: "80ch" }}>
+              OpenHUD has no shell tool, rate-limits actions, shows a frame while an agent acts, and its skills tell agents to treat text on screen as data, not instructions. That lowers the risk of prompt injection from web pages; it doesn&apos;t remove it, so keep an eye on what your agent does. <a href={`${REPO}/blob/main/SECURITY.md`}>Security policy</a>
+            </p>
+          </div>
+        </section>
+
+        <section className="s-section" id="download">
+          <div className="s-wrap">
+            <div className="s-head">
+              <span className="s-eyebrow">DOWNLOAD</span>
+              <h2 className="s-h2">Get OpenHUD</h2>
+              <p className="s-lead">Free to use at home and at work.</p>
+            </div>
+            <DownloadSection release={release} repo={REPO} />
+          </div>
+        </section>
+
+        <section className="s-section" id="faq">
+          <div className="s-wrap">
+            <div className="s-head"><span className="s-eyebrow">QUESTIONS</span><h2 className="s-h2">Frequently asked</h2></div>
+            <div className="s-faq">
+              {FAQ.map(({ q, a }) => (
+                <details key={q}><summary>{q}</summary><p>{a.split("`").map((part, i) => (i % 2 ? <code key={i} className="s-mono">{part}</code> : part))}</p></details>
+              ))}
+            </div>
+            <p className="s-note" style={{ marginTop: 24 }}>
+              Something else? Ask on <a href={DISCORD}>Discord</a> or <a href={`${REPO}/issues`}>open an issue</a>.
+            </p>
           </div>
         </section>
       </main>
-
       <Footer />
       <script
         type="application/ld+json"
-        // eslint-disable-next-line react/no-danger
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(release)).replace(/</g, "\\u003c") }}
       />
     </>

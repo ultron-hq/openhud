@@ -1,136 +1,125 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Download as DownloadIcon, Monitor, Apple, Terminal } from "lucide-react";
+import { Download as DownloadIcon, Apple, Monitor, Terminal, Check, Copy } from "lucide-react";
 import { DL, FILES, type Release } from "@/lib/site";
-import { InstallBox } from "./InstallBox";
 import { track } from "@vercel/analytics";
 
-type Os = "mac-arm" | "mac-intel" | "win" | "linux" | "mobile";
+type Os = "mac" | "win" | "linux";
+type MacChip = "arm" | "intel";
 
 const mb = (n?: number) => (n ? `${(n / 1048576).toFixed(n > 1e8 ? 0 : 1)} MB` : "");
 
-/** Which build this visitor needs. Chrome and Edge tell us the CPU; Safari doesn't, so
- *  Macs default to Apple silicon (most Macs sold since 2020) with an Intel link beside it. */
-function useOs(): Os {
-  const [os, setOs] = useState<Os>("mac-arm");
+/** The visitor's OS (and Mac chip when the browser says), with Mac as the fallback. */
+function useOs(): [Os, MacChip, boolean] {
+  const [os, setOs] = useState<Os>("mac");
+  const [chip, setChip] = useState<MacChip>("arm");
+  const [mobile, setMobile] = useState(false);
   useEffect(() => {
     const ua = navigator.userAgent;
-    if (/iPhone|iPad|Android/i.test(ua)) return setOs("mobile");
-    if (/Windows/i.test(ua)) return setOs("win");
-    if (/Linux|X11|CrOS/i.test(ua)) return setOs("linux");
+    if (/iPhone|iPad|Android/i.test(ua)) setMobile(true);
+    if (/Windows/i.test(ua)) setOs("win");
+    else if (/Linux|X11|CrOS/i.test(ua) && !/Android/i.test(ua)) setOs("linux");
     const uad = (navigator as Navigator & { userAgentData?: { getHighEntropyValues: (h: string[]) => Promise<{ architecture?: string }> } }).userAgentData;
-    uad?.getHighEntropyValues(["architecture"]).then((v) => { if (v.architecture === "x86") setOs("mac-intel"); }).catch(() => {});
+    uad?.getHighEntropyValues(["architecture"]).then((v) => { if (v.architecture === "x86") setChip("intel"); }).catch(() => {});
   }, []);
-  return os;
+  return [os, chip, mobile];
 }
 
-const PICK: Record<Exclude<Os, "mobile">, { label: string; file: string; note: string }> = {
-  "mac-arm": { label: "Download for Mac", file: FILES.macArm, note: "Apple silicon" },
-  "mac-intel": { label: "Download for Mac", file: FILES.macIntel, note: "Intel" },
-  win: { label: "Download for Windows", file: FILES.win, note: "Windows 10 and 11" },
-  linux: { label: "Download for Linux", file: FILES.appimage, note: "AppImage" },
+const LINES: Record<Os, string> = {
+  mac: "curl -fsSL https://openhud.ai/mac.sh | sh",
+  win: "irm https://openhud.ai/install.ps1 | iex",
+  linux: "curl -fsSL https://openhud.ai/install.sh | sh",
 };
 
-/** The hero's main button: the right installer for this computer, with the others below. */
-export function DownloadButton({ release }: { release: Release | null }) {
-  const os = useOs();
-  if (os === "mobile") {
-    return (
-      <div className="dl-hero">
-        <a className="btn btn-primary btn-lg" href="#download"><Monitor size={18} strokeWidth={1.8} />Get it for your Mac or PC</a>
-        <p className="dl-sub">OpenHUD runs on macOS, Windows and Linux</p>
-      </div>
-    );
-  }
-  const p = PICK[os];
-  return (
-    <div className="dl-hero">
-      <a className="btn btn-primary btn-lg" href={DL(p.file)} onClick={() => track("download", { file: p.file, from: "hero" })}>
-        {os.startsWith("mac") ? <Apple size={18} strokeWidth={1.8} /> : <DownloadIcon size={18} strokeWidth={1.8} />}
-        {p.label}
-      </a>
-      <p className="dl-sub">
-        {release?.tag ?? "Latest"} · {p.note}{release?.sizes[p.file] ? ` · ${mb(release.sizes[p.file])}` : ""}
-        {os === "mac-arm" && <> · <a href={DL(FILES.macIntel)}>Intel Mac?</a></>}
-        {os === "mac-intel" && <> · <a href={DL(FILES.macArm)}>Apple silicon?</a></>}
-        {" · "}<a href="#download">Other platforms</a>
-      </p>
-      {os.startsWith("mac") && <MacInstall compact />}
-    </div>
-  );
-}
-
-const MAC_LINE = "curl -fsSL https://openhud.ai/mac.sh | sh";
-
-/** OpenHUD isn't signed by Apple yet, so a downloaded .dmg gets "Apple could not verify
- *  OpenHUD". Installing with this line in Terminal avoids that (curl doesn't flag the
- *  download); the steps cover the .dmg too. */
-function MacInstall({ compact = false }: { compact?: boolean }) {
-  const [copied, setCopied] = useState(false);
+function CopyLine({ line, from }: { line: string; from: string }) {
+  const [done, setDone] = useState(false);
   const copy = () => {
-    navigator.clipboard?.writeText(MAC_LINE).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); }, () => {});
-    track("download", { file: "mac.sh", from: compact ? "hero" : "section" });
+    navigator.clipboard?.writeText(line).then(() => { setDone(true); setTimeout(() => setDone(false), 1600); }, () => {});
+    track("download", { file: line.includes("mac.sh") ? "mac.sh" : line.includes("ps1") ? "install.ps1" : "install.sh", from });
   };
   return (
-    <div className={compact ? "mac-install compact" : "mac-install"}>
-      <p className="mac-install-lead">{compact ? "No security warning: paste this in Terminal instead" : "Easiest on a Mac: paste this in Terminal. It installs OpenHUD into Applications with no security warning"}</p>
-      <div className="mac-install-line">
-        <code>{MAC_LINE}</code>
-        <button type="button" onClick={copy}>{copied ? "Copied" : "Copy"}</button>
-      </div>
-      {!compact && (
-        <p className="mac-install-help">
-          Used the .dmg and macOS says <b>“OpenHUD” Not Opened</b>? Click <b>Done</b>, open <b>System Settings → Privacy &amp; Security</b>, scroll down to “OpenHUD was blocked” and click <b>Open Anyway</b>. You only do this once.
-        </p>
-      )}
+    <div className="s-code">
+      <code>{line}</code>
+      <button type="button" className="s-btn" onClick={copy} aria-label={`Copy: ${line}`}>
+        {done ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}{done ? "Copied" : "Copy"}
+      </button>
     </div>
   );
 }
 
-/** The Download section: every installer, what you need, and the one-line installs. */
+/** The hero's buttons: the right installer for this computer, and GitHub. */
+export function DownloadButton({ release, repo }: { release: Release | null; repo: string }) {
+  const [os, chip, mobile] = useOs();
+  const file = os === "win" ? FILES.win : os === "linux" ? FILES.appimage : chip === "intel" ? FILES.macIntel : FILES.macArm;
+  const label = mobile ? "Download OpenHUD" : os === "win" ? "Download for Windows" : os === "linux" ? "Download for Linux" : "Download for Mac";
+  return (
+    <div className="s-ctas">
+      <a className="s-btn primary" href={mobile ? "#download" : DL(file)} onClick={() => !mobile && track("download", { file, from: "hero" })}>
+        {os === "mac" && !mobile ? <Apple size={17} aria-hidden /> : <DownloadIcon size={17} aria-hidden />}
+        {label}
+        {!mobile && release && <span className="s-mono" style={{ fontSize: 12, opacity: 0.6 }}>{release.tag}</span>}
+      </a>
+      <a className="s-btn" href={repo}>View on GitHub</a>
+    </div>
+  );
+}
+
+/** Every installer, chosen by platform (detected, and switchable), with requirements. */
 export function DownloadSection({ release, repo }: { release: Release | null; repo: string }) {
+  const [detected, chip] = useOs();
+  const [os, setOs] = useState<Os | null>(null);
+  const show = os ?? detected;
   const size = (f: string) => mb(release?.sizes[f]);
   const date = release?.date ? new Date(release.date).toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" }) : "";
-  const card = (title: string, icon: React.ReactNode, req: string, files: { label: string; file: string; primary?: boolean }[]) => (
-    <div className="dl-card">
-      <div className="dl-card-head">{icon}<h3>{title}</h3></div>
-      <p className="dl-req">{req}</p>
-      <div className="dl-files">
-        {files.map((f) => (
-          <a key={f.file} className={`btn ${f.primary ? "btn-primary" : "btn-quiet"}`} href={DL(f.file)} onClick={() => track("download", { file: f.file, from: "section" })}>
-            <DownloadIcon size={15} strokeWidth={1.8} />{f.label}<span className="dl-size">{size(f.file)}</span>
-          </a>
-        ))}
-      </div>
-    </div>
+  const file = (f: string, label: string, primary = false) => (
+    <a key={f} className={primary ? "s-dl-file primary" : "s-dl-file"} href={DL(f)} onClick={() => track("download", { file: f, from: "section" })}>
+      <b><DownloadIcon size={16} aria-hidden />{label}</b><span>{size(f)}</span>
+    </a>
   );
   return (
     <>
-      <div className="dl-grid">
-        <div className="dl-mac">
-          {card("macOS", <Apple size={20} strokeWidth={1.6} />, "macOS 12 or later. Drag OpenHUD to Applications, open it, and allow it once.", [
-            { label: "Apple silicon", file: FILES.macArm, primary: true },
-            { label: "Intel", file: FILES.macIntel },
-          ])}
-          <MacInstall />
-        </div>
-        {card("Windows", <Monitor size={20} strokeWidth={1.6} />, "Windows 10 or 11, 64-bit. Run the installer; OpenHUD starts in the tray.", [
-          { label: "Installer (.exe)", file: FILES.win, primary: true },
-        ])}
-        {card("Linux", <Terminal size={20} strokeWidth={1.6} />, "An X11 session (Wayland support is coming). AppImage runs anywhere; .deb for Debian and Ubuntu.", [
-          { label: "AppImage", file: FILES.appimage, primary: true },
-          { label: ".deb", file: FILES.deb },
-        ])}
+      <div className="s-tabs" role="tablist" aria-label="Platform">
+        {([["mac", "macOS", Apple], ["win", "Windows", Monitor], ["linux", "Linux", Terminal]] as const).map(([id, name, Icon]) => (
+          <button key={id} role="tab" aria-selected={show === id} onClick={() => setOs(id)} style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <Icon size={15} aria-hidden />{name}{detected === id && os === null ? <span className="s-note">detected</span> : null}
+          </button>
+        ))}
       </div>
-      <p className="note dl-meta">
-        {release ? <>{release.tag}{date ? `, released ${date}` : ""} · </> : null}
-        <a href={`${repo}/releases/latest`}>Release notes and checksums</a> · <a href={`${repo}/releases`}>All versions</a> · Not signed by Apple or Microsoft yet: the first launch asks you to confirm
-      </p>
-      <div className="dl-cli">
-        <h3>Only want your AI agent to use the computer?</h3>
-        <p>Install just the hands, no app, with one line in a terminal. Setup connects Claude Code, Codex, Cursor and the rest. On a Mac, get the app above instead: macOS only lets apps, not command-line tools, appear in its permission lists.</p>
-        <InstallBox />
+      <div className="s-dl">
+        <div className="s-card">
+          <h3>The OpenHUD app</h3>
+          <p>The desktop app, with the computer-use engine inside. It connects your AI apps in setup.</p>
+          <div className="s-dl-files">
+            {show === "mac" && <>{file(FILES.macArm, "Apple silicon (.dmg)", chip === "arm")}{file(FILES.macIntel, "Intel (.dmg)", chip === "intel")}</>}
+            {show === "win" && file(FILES.win, "Installer (.exe)", true)}
+            {show === "linux" && <>{file(FILES.appimage, "AppImage", true)}{file(FILES.deb, "Debian / Ubuntu (.deb)")}</>}
+          </div>
+          <ul className="s-req">
+            {show === "mac" && <><li>macOS 12 or later</li><li>Asks once for Screen Recording and Accessibility; every connected AI app works through it</li></>}
+            {show === "win" && <><li>Windows 10 or 11, 64-bit</li><li>No extra permissions; OpenHUD starts in the tray</li></>}
+            {show === "linux" && <><li>An X11 session. Wayland can&apos;t be controlled yet: pick an Xorg session at login</li><li>The AppImage runs on any distribution</li></>}
+          </ul>
+          {show === "mac" && (
+            <div className="s-warn">
+              <b>Not signed by Apple yet.</b> If macOS says “OpenHUD” Not Opened, click Done, then System Settings → Privacy &amp; Security → <b>Open Anyway</b>. Or install with the Terminal line on the right, which macOS doesn&apos;t block.
+            </div>
+          )}
+        </div>
+        <div className="s-card">
+          <h3>{show === "mac" ? "Or install from Terminal" : "Engine only, from a terminal"}</h3>
+          <p>
+            {show === "mac"
+              ? "Puts the app in Applications and opens it, with no security warning."
+              : "Just the MCP engine, without the desktop app. Setup then connects Claude Code, Codex, Cursor and the rest."}
+          </p>
+          <div style={{ marginTop: 18 }}><CopyLine line={LINES[show]} from="section" /></div>
+          <p className="s-note" style={{ marginTop: 16 }}>
+            {release ? <>{release.tag}{date ? `, released ${date}` : ""} · </> : null}
+            <a href={`${repo}/releases/latest`}>Release notes and SHA-256 checksums</a> · <a href={`${repo}/releases`}>All versions</a>
+          </p>
+          <p className="s-note">Builds are not yet signed by Apple or Microsoft; Windows may show SmartScreen the first time.</p>
+        </div>
       </div>
     </>
   );

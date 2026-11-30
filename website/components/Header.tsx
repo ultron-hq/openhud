@@ -1,98 +1,54 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { DiscordIcon } from "@/components/DiscordIcon";
-import { DISCORD } from "@/lib/site";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Menu, X, Star } from "lucide-react";
+import { Menu, Star } from "lucide-react";
 
+/** Minimal navigation: the product, proof, docs, the app, GitHub, and one download button. */
 const LINKS = [
-  { id: "demo", label: "Demo" },
-  { id: "skills", label: "Skills" },
-  { id: "hands", label: "Hands" },
-  { id: "bench", label: "Benchmark" },
-  { id: "app", label: "The app" },
-  { id: "safety", label: "Safety" },
+  { href: "/#demo", label: "Product" },
+  { href: "/#benchmarks", label: "Benchmarks" },
+  { href: "/#developers", label: "Developers" },
+  { href: "/docs", label: "Docs" },
+  { href: "/app", label: "Desktop app" },
 ];
 
 export function Header({ repo, stars }: { repo: string; stars: number | null }) {
-  const [active, setActive] = useState("");
-  const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const bar = useRef<HTMLSpanElement>(null);
   const path = usePathname();
-
   useEffect(() => {
-    // which section is on screen
-    const seen = new Map<string, number>();
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) seen.set(e.target.id, e.isIntersecting ? e.intersectionRatio : 0);
-        let best = "", ratio = 0;
-        for (const [id, r] of seen) if (r > ratio) { best = id; ratio = r; }
-        setActive(best);
-      },
-      { threshold: [0, 0.2, 0.4, 0.6], rootMargin: "-64px 0px -30% 0px" },
-    );
-    LINKS.forEach(({ id }) => { const el = document.getElementById(id); if (el) io.observe(el); });
-
-    // reading progress, as a hairline of the brand light
-    const onScroll = () => {
-      const max = document.documentElement.scrollHeight - innerHeight;
-      if (bar.current) bar.current.style.transform = `scaleX(${max > 0 ? scrollY / max : 0})`;
-      setScrolled(scrollY > 8);
-    };
-    onScroll();
-    addEventListener("scroll", onScroll, { passive: true });
-    return () => { io.disconnect(); removeEventListener("scroll", onScroll); };
+    const on = () => setScrolled(window.scrollY > 8);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
   }, []);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    addEventListener("keydown", onKey);
-    return () => removeEventListener("keydown", onKey);
-  }, [open]);
-
+  const current = (href: string) => (href === path ? "page" : undefined);
   return (
-    <header className={`nav${scrolled ? " nav-scrolled" : ""}${open ? " nav-open" : ""}`}>
-      <div className="nav-inner">
-        <a className="brand" href="/" aria-label="OpenHUD, home">
-          <img src="/logo.svg" alt="" width={26} height={26} />
-          <span className="brand-word">OpenHUD</span>
+    <header className={scrolled ? "s-nav scrolled" : "s-nav"}>
+      <nav className="s-wrap s-nav-inner" aria-label="Main">
+        <a className="s-logo" href="/" aria-label="OpenHUD home">
+          <img src="/logo.svg" alt="" width={24} height={24} />
+          OpenHUD
         </a>
-        <nav className="nav-links" aria-label="Main">
-          {LINKS.map(({ id, label }) => (
-            <a key={id} href={path === "/" ? `#${id}` : `/#${id}`} aria-current={active === id ? "true" : undefined} onClick={() => setOpen(false)}>
-              {label}
-            </a>
+        <div className="s-links">
+          {LINKS.map((l) => (
+            <a key={l.href} href={l.href} aria-current={current(l.href)}>{l.label}</a>
           ))}
-          <a href="/docs" aria-current={path.startsWith("/docs") ? "page" : undefined} onClick={() => setOpen(false)}>Docs</a>
-        </nav>
-        <div className="nav-end">
-          <a className="btn btn-primary btn-sm nav-download" href={path === "/" ? "#download" : "/#download"}>Download</a>
-          <a className="btn btn-quiet btn-sm nav-discord" href={DISCORD} aria-label="Join the OpenHUD Discord">
-            <DiscordIcon size={16} />
-            <span className="nav-discord-label">Discord</span>
-          </a>
-          <a className="btn btn-quiet btn-sm" href={repo}>
-            GitHub
-            {stars !== null && stars > 0 && (
-              <span className="stars"><Star size={14} strokeWidth={1.5} aria-hidden="true" />{stars.toLocaleString("en-US")}</span>
-            )}
-          </a>
-          <button
-            type="button"
-            className="nav-toggle"
-            aria-expanded={open}
-            aria-label={open ? "Close menu" : "Open menu"}
-            onClick={() => setOpen((o) => !o)}
-          >
-            {open ? <X size={18} strokeWidth={1.5} /> : <Menu size={18} strokeWidth={1.5} />}
-          </button>
         </div>
-      </div>
-      <span className="nav-progress" ref={bar} aria-hidden="true" />
+        <div className="s-nav-end">
+          <a className="s-gh" href={repo} aria-label={stars != null ? `OpenHUD on GitHub, ${stars} stars` : "OpenHUD on GitHub"}>
+            GitHub{stars != null && <><Star size={13} strokeWidth={1.8} aria-hidden /><span>{stars}</span></>}
+          </a>
+          <a className="s-btn primary sm" href="/#download">Download</a>
+          <details className="s-menu">
+            <summary aria-label="Menu"><Menu size={18} strokeWidth={1.8} /></summary>
+            <div className="s-menu-panel">
+              {LINKS.map((l) => <a key={l.href} href={l.href}>{l.label}</a>)}
+              <a href={repo}>GitHub{stars != null ? ` · ${stars} stars` : ""}</a>
+            </div>
+          </details>
+        </div>
+      </nav>
     </header>
   );
 }
