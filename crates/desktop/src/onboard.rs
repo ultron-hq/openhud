@@ -33,8 +33,17 @@ pub fn first_run() -> bool {
 
 pub fn which(bin: &str) -> Option<PathBuf> {
     let exts: Vec<&str> = if cfg!(windows) { vec![".exe", ".cmd", ""] } else { vec![""] };
-    let path = std::env::var_os("PATH")?;
-    std::env::split_paths(&path).find_map(|d| exts.iter().map(|e| d.join(format!("{bin}{e}"))).find(|p| p.is_file()))
+    let path = std::env::var_os("PATH");
+    // Match the bundled OpenHUD's discovery when Finder leaves out the standalone install directory.
+    let codex_dir = if cfg!(target_os = "macos") && bin == "codex" {
+        dirs::home_dir().map(|home| home.join(".local/bin"))
+    } else {
+        None
+    };
+    path.iter()
+        .flat_map(std::env::split_paths)
+        .chain(codex_dir)
+        .find_map(|dir| exts.iter().map(|ext| dir.join(format!("{bin}{ext}"))).find(|p| p.is_file()))
 }
 
 /// The OpenHUD bundled next to this app (a sidecar), else one on PATH.

@@ -970,11 +970,7 @@ mod agent {
     use std::path::PathBuf;
     use std::process::{Command, Stdio};
 
-    fn which(bin: &str) -> Option<PathBuf> {
-        let exts: Vec<&str> = if cfg!(windows) { vec![".exe", ".cmd", ""] } else { vec![""] };
-        let path = std::env::var_os("PATH")?;
-        std::env::split_paths(&path).find_map(|d| exts.iter().map(|e| d.join(format!("{bin}{e}"))).find(|p| p.is_file()))
-    }
+    use super::onboard::which;
 
     /// The agent the bar uses: the one chosen in the welcome window if it's installed,
     /// otherwise Claude Code, then Codex, then OpenHUD AI (hosted Teach, needs no setup).

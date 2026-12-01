@@ -127,7 +127,8 @@ fn same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
-/// Find a program on PATH (with PATHEXT on Windows).
+/// Find a program on PATH (with PATHEXT on Windows). On macOS also check Codex's
+/// standalone install directory, which Finder and login items may leave off PATH.
 pub fn which(bin: &str) -> Option<PathBuf> {
     let exts: Vec<String> = if cfg!(windows) {
         std::env::var("PATHEXT")
@@ -139,8 +140,16 @@ pub fn which(bin: &str) -> Option<PathBuf> {
     } else {
         vec![String::new()]
     };
-    let path = std::env::var_os("PATH")?;
-    std::env::split_paths(&path).find_map(|dir| exts.iter().map(|ext| dir.join(format!("{bin}{ext}"))).find(|p| p.is_file()))
+    let path = std::env::var_os("PATH");
+    let codex_dir = if cfg!(target_os = "macos") && bin == "codex" {
+        dirs::home_dir().map(|home| home.join(".local/bin"))
+    } else {
+        None
+    };
+    path.iter()
+        .flat_map(std::env::split_paths)
+        .chain(codex_dir)
+        .find_map(|dir| exts.iter().map(|ext| dir.join(format!("{bin}{ext}"))).find(|p| p.is_file()))
 }
 
 /// Whether a configured command is this very program.
@@ -454,7 +463,7 @@ impl Agent {
                 Ok("added for all your projects".into())
             }
             Kind::Codex => {
-                let bin = which("codex").ok_or("`codex` is not on PATH")?;
+                let bin = which("codex").ok_or("could not find the `codex` executable")?;
                 // Codex refuses to write its config into a CODEX_HOME that doesn't exist yet.
                 if let Some(dir) = codex_config().parent() {
                     let _ = std::fs::create_dir_all(dir);
@@ -496,7 +505,7 @@ impl Agent {
                 allow_in_claude(false)
             }
             Kind::Codex => {
-                let bin = which("codex").ok_or("`codex` is not on PATH")?;
+                let bin = which("codex").ok_or("could not find the `codex` executable")?;
                 backup_once(&codex_config());
                 cli(&bin, &["mcp", "remove", NAME], true).map(|_| ())
             }
