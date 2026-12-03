@@ -15,7 +15,7 @@ fs4.workspace = true
 indexmap = "2.14.2"
 interprocess.workspace = true
 regex = "1.13.2"
-rusqlite = { version = "0.40.2", features = ["bundled"] }
+rusqlite = { version = "0.43.0", features = ["bundled"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 
