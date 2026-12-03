@@ -32,7 +32,7 @@ jobs:
           open c.dmg
           sleep 10
           screencapture -x shots/2-dmg.png
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: mac-${{ matrix.os }}

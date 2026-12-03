@@ -88,7 +88,7 @@ jobs:
           python tests/e2e/drive.py "$UH" e2e-out/broker 2> relay.err
           grep -q "relaying to the OpenHUD app's broker" relay.err && echo "relayed through the broker"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: e2e-${{ matrix.os }}-${{ env.SOURCE }}
