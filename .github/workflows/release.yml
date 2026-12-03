@@ -58,7 +58,7 @@ jobs:
       - name: Smoke test
         if: runner.os != 'Windows'
         run: target/${{ matrix.target }}/release/openhud --version
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: hands-${{ matrix.target }}
           path: dist/*
@@ -117,7 +117,7 @@ jobs:
             *) cp "$b"/appimage/*.AppImage "dist/OpenHUD-linux.AppImage"; cp "$b"/deb/*.deb "dist/OpenHUD-linux.deb" ;;
           esac
           ls -la dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: app-${{ matrix.target }}
           path: dist/*
