@@ -15,7 +15,7 @@ crates/
   llm/        one `Llm` trait, one module per provider
   voice/      Whisper push-to-talk, Gemini Live
   abilities/  WebAssembly sandbox for self-written abilities
-website/      openhud.ai (Next.js), including the hosted Teach API
+install/      the OpenHUD MCP installers served at openhud.ai (the website itself is not in this repo)
 rust/         the port plan: DECISIONS, MAP, GLOSSARY, HANDOFF, research
 ```
 

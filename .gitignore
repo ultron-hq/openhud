@@ -5,3 +5,7 @@ dist/
 # the Python original, kept locally as the reference for recordings (not published)
 reference/
 rust/app-cases/
+
+# the openhud.ai website lives in its own repo
+website/
+TWIN-BRIEF*.md
